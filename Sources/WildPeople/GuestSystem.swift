@@ -99,8 +99,9 @@ public final class GuestSystem: GameSystem {
 
     /// Guests arriving per game day (GAME_DESIGN "Guests").
     public static func arrivalsPerDay(rating: Double, speciesCount: Int, admission: Double) -> Double {
-        let base = 30 * (0.4 + max(0, rating) / 100)
-        let variety = min(1.5, 0.5 + 0.1 * Double(speciesCount))
+        // Tuned so a one-species zoo just about pays its way; each new species brings noticeably more guests.
+        let base = 24 * (0.4 + max(0, rating) / 100)
+        let variety = min(1.5, 0.2 + 0.15 * Double(speciesCount))
         var price = 1.0
         if admission > 25 { price = max(0.3, 1 - 0.7 * (admission - 25) / 35) }
         return base * variety * price

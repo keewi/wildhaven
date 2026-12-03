@@ -53,7 +53,7 @@ keeps them happy, attracts guests and balances the budget.
   "Zebras feel lonely, add 2 more", "Too small for 3 lions".
 
 ## Guests
-- Arrival rate per day ≈ base 30 × (0.4 + rating/100) × (0.5 + 0.1 × species exhibited, capped at 1.5), lower when
+- Arrival rate per guest day ≈ base 24 × (0.4 + rating/100) × (0.2 + 0.15 × species exhibited, capped at 1.5), lower when
   admission is high (> $25 reduces arrivals linearly to 30% at $60). Max guests depends on rating (100 + 4 × rating).
 - Pay admission on entry. Start with $20–$80.
 - Needs: hunger, thirst, energy, bladder, happiness. They look for animals they haven't seen (walk to an enclosure's

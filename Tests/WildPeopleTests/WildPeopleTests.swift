@@ -39,6 +39,7 @@ final class PeopleTestZoo {
         }
         enclosure = Enclosure(id: world.makeId(), name: "Zebra plains", tiles: tiles)
         enclosure.viewingTiles = (4...8).map { TilePos(10, $0) }
+        enclosure.gate = EdgeKey(15, 6, .west)  // keepers come in from the east side
         world.setEnclosures([enclosure])
 
         if animals {
@@ -108,9 +109,9 @@ final class WildPeopleTests: XCTestCase {
     }
 
     func testArrivalFormula() {
-        XCTAssertEqual(GuestSystem.arrivalsPerDay(rating: 60, speciesCount: 0, admission: 15), 15, accuracy: 1e-9)
-        XCTAssertEqual(GuestSystem.arrivalsPerDay(rating: 60, speciesCount: 20, admission: 15), 45, accuracy: 1e-9)
-        XCTAssertEqual(GuestSystem.arrivalsPerDay(rating: 60, speciesCount: 0, admission: 60), 15 * 0.3, accuracy: 1e-9)
+        XCTAssertEqual(GuestSystem.arrivalsPerDay(rating: 60, speciesCount: 0, admission: 15), 4.8, accuracy: 1e-9)
+        XCTAssertEqual(GuestSystem.arrivalsPerDay(rating: 60, speciesCount: 20, admission: 15), 36, accuracy: 1e-9)
+        XCTAssertEqual(GuestSystem.arrivalsPerDay(rating: 60, speciesCount: 0, admission: 60), 4.8 * 0.3, accuracy: 1e-9)
         XCTAssertEqual(GuestSystem.maxGuests(rating: 50), 300)
     }
 
@@ -119,9 +120,9 @@ final class WildPeopleTests: XCTestCase {
         let w = zoo.world
         let startCash = w.finance.cash
         run(w, [GuestSystem(seed: 1)], seconds: 2 * GuestSystem.guestSecondsPerDay)
-        // 30 × (0.4 + 0.6) × (0.5 + 0.1) = 18 per guest day (12 real seconds) → ~36 in two.
-        XCTAssertGreaterThan(w.totalVisitors, 25)
-        XCTAssertLessThan(w.totalVisitors, 45)
+        // 24 × (0.4 + 0.6) × (0.2 + 0.15) = 8.4 per guest day (12 real seconds) → ~17 in two.
+        XCTAssertGreaterThan(w.totalVisitors, 10)
+        XCTAssertLessThan(w.totalVisitors, 25)
         XCTAssertEqual(w.finance.thisMonth[.admissions] ?? 0, Double(w.totalVisitors) * 15, accuracy: 1e-6)
         XCTAssertGreaterThanOrEqual(w.finance.cash, startCash + Double(w.totalVisitors) * 15)
         for g in w.guests.values {
@@ -305,7 +306,7 @@ final class WildPeopleTests: XCTestCase {
         let k1 = zoo.addStaff(.keeper, at: TilePos(10, 14))
         let k2 = zoo.addStaff(.keeper, at: TilePos(10, 13))
         var overlap = false
-        run(w, [StaffSystem(seed: 13)], seconds: 10) {
+        run(w, [StaffSystem(seed: 13)], seconds: 20) {  // includes the walk round to the gate
             if let t1 = k1.task, t1 != .wander, t1 == k2.task { overlap = true }
             return false
         }

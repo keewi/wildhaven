@@ -93,8 +93,10 @@ final class EntityRenderer {
     }
 
     static func fenceKey(_ f: Fence, _ e: EdgeKey, gate: Bool = false) -> SpriteKey {
+        // A worn gate still reads as the gate (keepers still use it); only a broken one shows as a gap.
+        if gate && !f.isBroken { return .gate(f.type, side: e.side) }
         let damaged = GameWorld.fenceVisualState(f.health) >= 1
-        return gate && !damaged ? .gate(f.type, side: e.side) : .fence(f.type, side: e.side, damaged: damaged)
+        return .fence(f.type, side: e.side, damaged: damaged)
     }
 
     private func syncFences(_ world: GameWorld) {

@@ -27,7 +27,8 @@ public struct SpriteImage {
 public final class SpriteFactory {
     public static let shared = SpriteFactory()
     /// Sprites are baked at 3× so they stay crisp on Retina screens and when zoomed in.
-    public static let bakeScale: CGFloat = 3
+    /// (The icon tool raises it before baking anything, to paint sprites large enough for an app icon.)
+    public static var bakeScale: CGFloat = 3
 
     private var cache: [SpriteKey: SpriteImage] = [:]
     private var nsCache: [SpriteKey: NSImage] = [:]

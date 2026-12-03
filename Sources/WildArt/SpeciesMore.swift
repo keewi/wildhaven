@@ -15,7 +15,7 @@ enum Hippo {
     static func draw(_ c: Canvas, _ g: AnimalArt.Gait, baby: Bool) {
         let lying = g.pose == .sleep, swim = g.pose == .swim, eat = g.pose == .eat
         let headK: CGFloat = baby ? AnimalArt.babyHead : 1
-        let bodyY: CGFloat = lying ? 8.4 : (swim ? 9.8 + g.bob : 12.8 + g.bob)
+        let bodyY: CGFloat = lying ? 8.4 : (swim ? 13.2 + g.bob : 12.8 + g.bob)
         let body = Shape.blob([
             P(-15, bodyY + 0.5), P(-13, bodyY + 6.4), P(-3, bodyY + 8.6), P(7, bodyY + 7.6), P(12.5, bodyY + 3),
             P(11.6, bodyY - 5.4), P(2, bodyY - 8), P(-9, bodyY - 7.7), P(-14.2, bodyY - 4.4),
@@ -25,8 +25,10 @@ enum Hippo {
         // short tail with a flat little tuft
         let tb = P(-14.6, bodyY + 2.4)
         let tw: CGFloat = g.pose == .walk ? 0.7 * sin(g.phase * 2) : 0
-        c.shade(Shape.tube([tb, tb + P(-2, -1.3), tb + P(-2.6 + tw, -3.6)], 1.7, 1.0), skin.darker(0.08), highlight: 0.2, shadow: 0.2)
-        c.shade(Shape.ellipse(tb + P(-2.6 + tw, -4.2), 0.95, 1.15), skin.darker(0.35), highlight: 0.2, shadow: 0.1)
+        if !swim {   // under the water when swimming
+            c.shade(Shape.tube([tb, tb + P(-2, -1.3), tb + P(-2.6 + tw, -3.6)], 1.7, 1.0), skin.darker(0.08), highlight: 0.2, shadow: 0.2)
+            c.shade(Shape.ellipse(tb + P(-2.6 + tw, -4.2), 0.95, 1.15), skin.darker(0.35), highlight: 0.2, shadow: 0.1)
+        }
         if g.standing {
             for (i, hip, near) in [(0, P(-7, hipY), false), (2, P(8, hipY), false), (1, P(-10, hipY), true), (3, P(5, hipY), true)] {
                 _ = AnimalArt.leg(c, hip: hip, length: hipY, angle: g.swing[i] * 0.75, lift: g.lift[i] * 0.8,
@@ -64,7 +66,8 @@ enum Hippo {
             let to = AnimalArt.dropTarget(pivot: neck, tip: hc + P(6, -5.0), rotate: rot, scale: headK, groundY: 0.4)
             AnimalArt.place(c, from: neck, to: P(to.x - 0.6, to.y), rotate: rot, scale: headK) { head(c, hc, baby: baby, closed: true) }
         } else {
-            let rot: CGFloat = swim ? 0.1 : g.nod
+            // Swimming: the head tips up so eyes, ears and nostrils ride high above the water ("eyes and nose up").
+            let rot: CGFloat = swim ? 0.2 : g.nod
             AnimalArt.pivot(c, neck, rotate: rot, scale: headK) { head(c, hc, baby: baby, closed: false) }
         }
     }
@@ -369,9 +372,19 @@ enum PolarBear {
     static let ink = hex(0x1E1A1E)
 
     static func draw(_ c: Canvas, _ g: AnimalArt.Gait, baby: Bool) {
+        // Swimming: the bear paddles chest-high, front tipped up, so the head and shoulders clear the water
+        // and the back slopes down into it.
+        if g.pose == .swim {
+            AnimalArt.pivot(c, P(-2, AnimalArt.swimLine("polarBear")), rotate: 0.16) { pose(c, g, baby: baby) }
+        } else {
+            pose(c, g, baby: baby)
+        }
+    }
+
+    static func pose(_ c: Canvas, _ g: AnimalArt.Gait, baby: Bool) {
         let lying = g.pose == .sleep, swim = g.pose == .swim, eat = g.pose == .eat
         let headK: CGFloat = baby ? AnimalArt.babyHead : 1
-        let bodyY: CGFloat = lying ? 6.6 : (swim ? 8.8 + g.bob : 13 + g.bob)
+        let bodyY: CGFloat = lying ? 6.6 : (swim ? 11.4 + g.bob : 13 + g.bob)
         let body = Shape.blob([
             P(-15, bodyY + 1), P(-13.4, bodyY + 5.8), P(-5, bodyY + 6.6), P(3, bodyY + 5.6), P(8, bodyY + 4.2),
             P(10.4, bodyY), P(8.6, bodyY - 5.2), P(0, bodyY - 6.2), P(-9, bodyY - 6), P(-14, bodyY - 3.4),
@@ -379,7 +392,7 @@ enum PolarBear {
         let far = fur.darker(0.18)
         let hipY = bodyY - 3
         // tail nub
-        c.shade(Shape.ellipse(P(-15.4, bodyY + 2.6), 1.4, 1.2), fur.darker(0.05), highlight: 0.3, shadow: 0.2)
+        if !swim { c.shade(Shape.ellipse(P(-15.4, bodyY + 2.6), 1.4, 1.2), fur.darker(0.05), highlight: 0.3, shadow: 0.2) }
         if g.standing {
             for (i, hip, near) in [(0, P(-8, hipY), false), (2, P(7, hipY), false), (1, P(-10.5, hipY), true), (3, P(4.6, hipY), true)] {
                 let f = AnimalArt.leg(c, hip: hip, length: hipY, angle: g.swing[i] * 0.85, lift: g.lift[i], w0: near ? 5.8 : 5.2,
@@ -421,7 +434,7 @@ enum PolarBear {
             c.shade(n, fur, highlight: 0.45, shadow: 0.4, lightDir: P(0.6, 1))
             AnimalArt.place(c, from: neck, to: to, rotate: rot, scale: headK) { head(c, hc, baby: baby, closed: lying) }
         } else {
-            let rot: CGFloat = swim ? 0.12 : g.nod
+            let rot: CGFloat = swim ? 0.2 : g.nod
             AnimalArt.pivot(c, neck, rotate: rot, scale: 1) {
                 let n = Shape.tube([P(5, bodyY + 0.5), P(9.5, bodyY + 2.6), hc + P(-2.2, 0)], 8.4, 6.2)
                 c.shade(n, fur, highlight: 0.25, shadow: 0.3, lightDir: P(0.6, 1))

@@ -413,3 +413,50 @@ extension ContactSheetTests {
         return best
     }
 }
+
+extension ContactSheetTests {
+    /// Review sheet for swim poses (on a water-coloured cell, both facings) and the penguin's eat pose next to
+    /// its standing pose: build/sheet-fixes-swim.png.
+    func testRenderSwimFixesSheet() throws {
+        let f = SpriteFactory.shared
+        var keys: [SpriteKey] = []
+        for sp in ["hippo", "polarBear", "elephant"] {
+            for baby in [false, true] {
+                for fr in 0..<SpriteKey.frameCount(.swim) { keys.append(.animal(species: sp, pose: .swim, frame: fr, baby: baby)) }
+            }
+        }
+        for sp in ["lion", "zebra", "giraffe", "penguin", "kangaroo", "flamingo"] {
+            keys.append(.animal(species: sp, pose: .swim, frame: 0, baby: false))
+        }
+        for baby in [false, true] {
+            keys.append(.animal(species: "penguin", pose: .stand, frame: 0, baby: baby))
+            keys.append(.animal(species: "penguin", pose: .eat, frame: 0, baby: baby))
+        }
+        let cols = 4, cellW: CGFloat = 128, cellH: CGFloat = 48, labelH: CGFloat = 9, px: CGFloat = 5
+        let rows = (keys.count + cols - 1) / cols
+        let W = CGFloat(cols) * cellW, H = CGFloat(rows) * (cellH + labelH) + 10
+        let ctx = CGContext(data: nil, width: Int(W * px), height: Int(H * px), bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.scaleBy(x: px, y: px)
+        drawBackground(ctx, CGRect(x: 0, y: 0, width: W, height: H))
+        ctx.interpolationQuality = .high
+        for (i, key) in keys.enumerated() {
+            let col = i % cols, row = i / cols
+            let x0 = CGFloat(col) * cellW
+            let y0 = H - 5 - CGFloat(row + 1) * (cellH + labelH)
+            if case let .animal(_, pose, _, _, _) = key, pose == .swim {
+                ctx.setFillColor(CGColor(red: 0x8F / 255.0, green: 0xC0 / 255.0, blue: 0xD0 / 255.0, alpha: 1))
+                ctx.fill(CGRect(x: x0 + 1, y: y0 + labelH, width: cellW - 2, height: cellH))
+            }
+            for (j, left) in [false, true].enumerated() {
+                let s = f.sprite(key, facingLeft: left)
+                let half = cellW / 2
+                let rect = CGRect(x: x0 + CGFloat(j) * half + (half - s.size.width) / 2, y: y0 + labelH + (cellH - s.size.height) / 2,
+                                  width: s.size.width, height: s.size.height)
+                ctx.draw(s.cgImage, in: rect)
+            }
+            drawText(ctx, label(key), at: CGPoint(x: x0 + 2, y: y0 + 1.5), size: 5.4, maxW: cellW - 3)
+        }
+        try save(ctx.makeImage()!, "sheet-fixes-swim.png")
+    }
+}

@@ -48,7 +48,7 @@ enum Elephant {
         let lying = g.pose == .sleep
         let swim = g.pose == .swim
         let headK: CGFloat = baby ? AnimalArt.babyHead : 1
-        let bodyY: CGFloat = lying ? 10.5 : (swim ? 13 + g.bob : 18 + g.bob)
+        let bodyY: CGFloat = lying ? 10.5 : (swim ? 14.2 + g.bob : 18 + g.bob)
         let body = Shape.blob([
             P(-17, bodyY - 1), P(-14, bodyY + 8), P(-4, bodyY + 11.5), P(8, bodyY + 10), P(14, bodyY + 4),
             P(13, bodyY - 6), P(4, bodyY - 9.5), P(-9, bodyY - 9), P(-15.5, bodyY - 6),
@@ -106,7 +106,7 @@ enum Elephant {
             // trunk
             let trunkPts: [CGPoint]
             if swim {
-                trunkPts = [hc + P(5, -1), hc + P(8.5, 1), hc + P(10, 6), hc + P(11.5, 9)]   // snorkel up
+                trunkPts = [hc + P(5, -1), hc + P(8.5, 0.6), hc + P(10.2, 5.5), hc + P(10.6, 11), hc + P(12.4, 13.6)]   // raised high like a snorkel
             } else if lying {
                 trunkPts = [hc + P(5, -2), hc + P(7, -6), hc + P(8, -10), hc + P(11, -10.5), hc + P(12, -9)]
             } else if g.pose == .eat {
@@ -520,7 +520,7 @@ enum Penguin {
         // neck and the beak tip lands on the ground (solved, so it holds at every head scale).
         let eatHeadRot: CGFloat = -1.3
         let beakTip = hc + P(5.2, -0.4)
-        if eat { tilt = -0.72; pivotP = P(0.8, 0.6) }
+        if eat { tilt = -0.32; pivotP = P(0.8, 0.6) }
         func head(_ hc: CGPoint) {
             let head = Shape.circle(hc, 3.2)
             c.shade(head, backPal, highlight: 0.55, shadow: 0.4)
@@ -552,7 +552,11 @@ enum Penguin {
             c.shade(bodyP, backPal, highlight: 0.5, shadow: 0.45)
             // white belly on the front (right) side
             c.clipped(bodyP) {
-                let bellyP = Shape.blob([P(1.2, 9.4 + yb), P(-0.6, 5 + yb), P(0.2, 1 + yb), P(3.4, 1.4 + yb), P(5, 6 + yb), P(3.6, 9.6 + yb)], tension: 1)
+                // when pecking the front is turned toward the ground, so the white bib is drawn wider and higher
+                // up the chest to keep the belly reading as clearly as in the standing pose
+                let bellyP = eat
+                    ? Shape.blob([P(0.6, 11.6), P(-1.8, 6.4), P(-1.2, 1.4), P(3.4, 0.9), P(5.2, 6), P(4.2, 11.4)], tension: 1)
+                    : Shape.blob([P(1.2, 9.4 + yb), P(-0.6, 5 + yb), P(0.2, 1 + yb), P(3.4, 1.4 + yb), P(5, 6 + yb), P(3.6, 9.6 + yb)], tension: 1)
                 c.shade(bellyP, baby ? Pal(0xF4F2EE, 0xE2DED8, 0xB8B2AA) : belly, highlight: 0.5, shadow: 0.35, lightDir: P(0.9, 0.4))
             }
             // head
@@ -569,11 +573,18 @@ enum Penguin {
             }
         }
         if eat {
-            let to = AnimalArt.dropTarget(pivot: hc, tip: beakTip, rotate: eatHeadRot, scale: headK, groundY: 0.3, x: 6.8)
+            let to = AnimalArt.dropTarget(pivot: hc, tip: beakTip, rotate: eatHeadRot, scale: headK, groundY: 0.3, x: 9.2)
             let top = AnimalArt.rot(P(0.6, 11.2), around: pivotP, tilt)
             let neck = Shape.tube([top, top.lerp(to, 0.5) + P(0.8, 0.4), to], 4.6, 4.2 * headK)
             c.shade(neck, backPal, highlight: 0.4, shadow: 0.35, lightDir: P(0.6, 1))
-            c.clipped(neck) { c.blob(to + P(-1.2, 0.4), 2.2, 3.0, (baby ? Pal(0xF4F2EE, 0xE2DED8, 0xB8B2AA) : belly).mid.alpha(0.85)) }
+            // white throat along the front of the neck, running on from the bib
+            let d = to - top, l = max(hypot(d.x, d.y), 0.01)
+            let n = P(-d.y / l, d.x / l)
+            let throatPal = baby ? Pal(0xF4F2EE, 0xE2DED8, 0xB8B2AA) : belly
+            c.clipped(neck) {
+                c.shade(Shape.tube([top + n * 2.0, top.lerp(to, 0.5) + P(0.8, 0.4) + n * 1.7, to + n * 1.2], 3.4, 2.4 * headK),
+                        throatPal, highlight: 0.5, shadow: 0.3, lightDir: P(0.9, 0.4))
+            }
             AnimalArt.place(c, from: hc, to: to, rotate: eatHeadRot, scale: headK) { head(hc) }
         }
     }

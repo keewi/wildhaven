@@ -7,7 +7,7 @@ import WildCore
 ///
 /// Controls: left-click/drag uses the current tool; right-drag, middle-drag, two-finger trackpad scroll and
 /// WASD/arrow keys pan; pinch, ⌘-scroll and a plain mouse wheel zoom about the cursor (0.5×–2.5×);
-/// Escape returns to the select tool; Space pauses/resumes; 1/2/3 set the game speed.
+/// Escape, Space and 1/2/3 are handled by the HUD (WildUI); the map only handles camera keys.
 public final class GameScene: SKScene {
     public let engine: GameEngine
     public let session: SessionState
@@ -149,15 +149,19 @@ public final class GameScene: SKScene {
         return CGRect(x: cameraNode.position.x - w / 2, y: cameraNode.position.y - h / 2, width: w, height: h)
     }
 
-    /// Very gentle day/night wash. Assumes timeOfDay 0 = opening time (morning) and the last fifth of the
-    /// day is dusk. Never more than ~14% so the art stays readable.
+    /// Very gentle day/night wash. timeOfDay 0 = midnight, 0.5 = noon (animals sleep when t > 0.8 or t < 0.2).
+    /// Dusk deepens from 0.72 to 0.85, night holds until 0.15, and a warm dawn fades out by 0.3.
+    /// Never more than ~14% so the art stays readable.
     private func updateDayNight(_ t: Double) {
-        let dusk = max(0, (t - 0.78) / 0.22)         // 0 → 1 over the evening
-        let dawn = max(0, (0.08 - t) / 0.08)         // early-morning haze fading out
-        let a = 0.14 * dusk * dusk + 0.06 * dawn
-        tint.alpha = CGFloat(a)
-        tint.color = dusk > 0 ? NSColor(srgbRed: 0.22, green: 0.18, blue: 0.38, alpha: 1)
-                              : NSColor(srgbRed: 0.95, green: 0.72, blue: 0.5, alpha: 1)
+        let night: Double
+        if t >= 0.72 { night = min(1, (t - 0.72) / 0.13) }
+        else if t < 0.15 { night = 1 }
+        else if t < 0.25 { night = 1 - (t - 0.15) / 0.1 }
+        else { night = 0 }
+        let dawn = (t >= 0.15 && t < 0.3) ? 1 - abs(t - 0.22) / 0.08 : 0
+        tint.alpha = CGFloat(max(0.14 * night * night, 0.06 * max(0, dawn)))
+        tint.color = night > 0.05 ? NSColor(srgbRed: 0.22, green: 0.18, blue: 0.38, alpha: 1)
+                                  : NSColor(srgbRed: 0.95, green: 0.72, blue: 0.5, alpha: 1)
     }
 
     // MARK: Camera
@@ -316,17 +320,6 @@ public final class GameScene: SKScene {
         switch k {
         case "left", "right", "up", "down":
             heldKeys.insert(k)
-        case "escape":
-            session.tool = .select
-            tools.cancelDrag()
-        case "space":
-            if !e.isARepeat {
-                if session.speed == .paused { session.speed = lastSpeed == .paused ? .normal : lastSpeed }
-                else { lastSpeed = session.speed; session.speed = .paused }
-            }
-        case "1": session.speed = .normal
-        case "2": session.speed = .fast
-        case "3": session.speed = .fastest
         default: return false
         }
         return true

@@ -85,7 +85,7 @@ final class NewSpeciesPlaytestTests: XCTestCase {
         let dt = 0.04
         let ticks = Int(20 * ZooClock.secondsPerDay / (dt * GameSpeed.fastest.multiplier))
         var minHealth = 1.0, minHunger = 1.0, minFood = 1.0, feeds = 0, emptyTicks = 0
-        var lastFood = world.enclosures[enc.id]!.food
+        var lastFood = world.enclosures[enc.id]!.food(sp.feederId)
         var ate = false
         for _ in 0..<ticks {
             engine.tick(realDt: dt)
@@ -95,7 +95,7 @@ final class NewSpeciesPlaytestTests: XCTestCase {
                 minHunger = min(minHunger, a.hunger)
                 if a.state == .eating { ate = true }
             }
-            let food = world.enclosures[enc.id]!.food
+            let food = world.enclosures[enc.id]!.food(sp.feederId)
             if food > lastFood + 0.2 { feeds += 1 }
             lastFood = food
             minFood = min(minFood, food)

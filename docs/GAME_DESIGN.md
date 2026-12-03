@@ -89,3 +89,9 @@ keeps them happy, attracts guests and balances the budget.
 ## Scenarios
 Goals in `ScenarioCatalog`. Check daily; when all are met post a celebration message and set `goalsMet`.
 If the deadline passes first, set `scenarioFailed`. Sandbox has no goals.
+
+## Sound
+All sound is synthesized in code (`WildAudio`), with no recorded or licensed audio. Effects play for building, painting,
+bulldozing, failed actions and HUD buttons; animal calls, ambience and gentle generative music follow the day/night
+cycle. The pause menu has a mute switch and music/effects volume; settings persist. Silent under tests or with
+`WILDHAVEN_SILENT=1`.

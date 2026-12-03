@@ -47,11 +47,18 @@ public struct MainMenuView: View {
                             .frame(width: 250)
                             .focused($naming)
                     }
-                    ForEach(Array(ScenarioCatalog.all.enumerated()), id: \.element.id) { i, s in
-                        ScenarioCard(scenario: s, index: i + 1, shortcutEnabled: !naming) { onNewGame(s, zooName) }
+                    // Five or more cards don't fit the 748pt window beside the saves list, so the cards scroll.
+                    HUDScroll(maxHeight: saves.isEmpty ? 540 : 372) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(Array(ScenarioCatalog.all.enumerated()), id: \.element.id) { i, s in
+                                ScenarioCard(scenario: s, index: i + 1, shortcutEnabled: !naming) { onNewGame(s, zooName) }
+                            }
+                        }
+                        .padding(.leading, 6).padding(.trailing, 2).padding(.vertical, 6)
                     }
+                    .padding(.leading, -6).padding(.trailing, -2)
                     if saves.isEmpty {
-                        Text("Press 1, 2 or 3 to jump straight in. Saved zoos will appear here.")
+                        Text("Press 1–\(min(9, ScenarioCatalog.all.count)) to jump straight in. Saved zoos will appear here.")
                             .hudText(11.5).foregroundStyle(Theme.inkFaint).padding(.top, 4)
                     } else {
                         HStack {

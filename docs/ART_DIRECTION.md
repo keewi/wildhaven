@@ -74,7 +74,11 @@ while scenery and ground never get outlines.
 - Lion: warm tawny body; males have a soft darker mane ring; tufted tail.
 - Zebra: white body with soft dark stripes (blended, not vector-crisp), dark mane strip.
 - Giraffe: tall neck, warm cream with soft rounded orange-brown patches, small ossicones.
-- Penguin: upright, dark slate back, white belly, small orange beak and feet.
+- Penguin: upright, dark slate back, white belly, small orange beak and feet. Eats by hunching over and pecking, beak tip on the ground.
+- Hippo: mauve-grey barrel body, pink belly and muzzle, eye bumps and nostril mound on top, stubby legs. Swims with only eyes, ears and back showing.
+- Kangaroo: warm red-tan, cream belly, long ears, big hind feet and a thick tail resting on the ground. Walks by hopping (crouch, push off, airborne, land).
+- Flamingo: pink with a deeper pink wing and black flight feathers, bent black-tipped beak; stands on one leg, feeds head-down, sleeps with its head tucked. Chicks are grey. Swim = wading.
+- Polar bear: warm cream (so it reads against cool snow), long neck, small round ears, black nose.
 
 ## Guests and staff
 - Guests: 8 looks (shirt color, hair, skin tone, one with a hat, one kid-sized).

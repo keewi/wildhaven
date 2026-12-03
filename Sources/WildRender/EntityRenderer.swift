@@ -234,7 +234,9 @@ final class EntityRenderer {
         switch species {
         case "elephant": return 0.72
         case "giraffe": return 0.62
-        case "zebra", "lion": return 0.58
+        case "hippo": return 0.68
+        case "polarBear": return 0.64
+        case "zebra", "lion", "kangaroo": return 0.58
         default: return 0.5
         }
     }

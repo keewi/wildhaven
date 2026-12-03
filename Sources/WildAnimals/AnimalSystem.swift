@@ -670,7 +670,12 @@ public final class AnimalSystem: GameSystem {
         if a.isBaby { good.append("Everything is so new and exciting!") }
         if let info {
             if (sp.terrainPrefs[.water] ?? 0) > 0, !info.waterTiles.isEmpty {
-                good.append(sp.id == "penguin" ? "I love a cold swim" : "I love this waterhole")
+                switch sp.id {
+                case "penguin", "polarBear": good.append("I love a cold swim")
+                case "hippo": good.append("I love a good wallow")
+                case "flamingo": good.append("I love wading in the shallows")
+                default: good.append("I love this waterhole")
+                }
             }
             if let liked = sp.likedObjects.first(where: { info.objectDefIds.contains($0) }),
                let def = ObjectCatalog.def(liked) {

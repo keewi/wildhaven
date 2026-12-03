@@ -17,6 +17,7 @@ final class EntityRenderer {
     final class CharRecord {
         let node = SKSpriteNode()
         var key: SpriteKey?
+        var facingLeft = false
         var lastPos: Vec2
         var distance: Double = 0
         var seen = 0
@@ -159,15 +160,17 @@ final class EntityRenderer {
 
     private func update(_ r: CharRecord, pos: Vec2, facing: Facing, key: SpriteKey, bias: Double) {
         let n = r.node
-        if r.key != key {
-            let s = Sprites.get(key)
+        let left = facing == .left
+        if r.key != key || r.facingLeft != left {
+            // Left-facing sprites are baked separately so the drop shadow still falls away from the sun.
+            let s = Sprites.get(key, facingLeft: left)
             n.texture = s.texture
             n.size = s.size
             n.anchorPoint = s.anchor
             r.key = key
+            r.facingLeft = left
         }
         n.position = pos.screen
-        n.xScale = facing == .left ? -1 : 1
         n.zPosition = Depth.z(Depth.character(pos), bias: bias)
     }
 

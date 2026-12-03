@@ -165,4 +165,10 @@ enum Sprites {
         if let o = override, let s = o(key) { return s }
         return SpriteFactory.shared.sprite(key)
     }
+
+    static func get(_ key: SpriteKey, facingLeft: Bool) -> SpriteImage {
+        guard facingLeft else { return get(key) }
+        if let o = override, let s = o(key) { return s }
+        return SpriteFactory.shared.sprite(key, facingLeft: true)
+    }
 }

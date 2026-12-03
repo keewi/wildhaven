@@ -95,7 +95,7 @@ final class FenceDecaySystem: GameSystem {
             let h = f.health - f.type.decayPerDay * days
             world.setFenceHealth(h, at: e)
             if h <= 0 { broke.append(e) }
-            else if f.health > wornLevel && h <= wornLevel { worn.append(e) }
+            else if h <= wornLevel { worn.append(e) }
         }
         warnWorn(world, worn)
         guard !broke.isEmpty else { return }

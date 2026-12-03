@@ -158,9 +158,6 @@ private struct AnimalInfo: View {
                 FactRow(label: "Age", value: Fmt.age(days: a.ageDays))
                 FactRow(label: "Doing", value: a.state.displayName, valueColor: a.state == .escaped ? Theme.clay : Theme.ink)
                 FactRow(label: "Loves", value: ToyFit.favorites(a.speciesId).map(\.name).joined(separator: ", "))
-                if let p = a.pregnancyDays {
-                    FactRow(label: "Expecting", value: "in \(Fmt.countdown(days: p))", valueColor: Theme.leafDark)
-                }
                 HStack {
                     Text("Home").hudText(11.5).foregroundStyle(Theme.inkSoft)
                     Spacer()
@@ -184,6 +181,7 @@ private struct AnimalInfo: View {
                 NeedRow(label: "Fun", value: a.fun)
                 NeedRow(label: "Health", value: a.health)
             }
+            BreedingSection(env: env, animal: a)
             Thoughts(thoughts: a.thoughts)
             HStack {
                 if let s = a.species {

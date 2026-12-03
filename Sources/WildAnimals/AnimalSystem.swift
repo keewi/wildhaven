@@ -20,7 +20,6 @@ final class AnimalBrain {
     var dailyIn: Double
     var thoughtsIn: Double
     var escapeCheckIn: Double
-    var breedCooldown: Double = 0
 
     init<R: RandomNumberGenerator>(rng: inout R) {
         dungIn = Double.random(in: 0.1...0.5, using: &rng)
@@ -658,20 +657,20 @@ public final class AnimalSystem: GameSystem {
         world.litter[id] = Litter(id: id, kind: .dung, pos: world.bodyPosition(of: a) + jitter)
     }
 
-    static func maturityDays(_ sp: SpeciesDef) -> Double { min(3, max(1, sp.lifespanYears * 0.08)) * 360 }
+    static func maturityDays(_ sp: SpeciesDef) -> Double { Breeding.maturityDays(sp) }
 
     /// Ages the animal, runs pregnancy and the daily breeding check. Returns a newborn, if any.
     private func lifeCycle(_ a: Animal, _ sp: SpeciesDef, _ b: AnimalBrain, _ world: GameWorld,
                            _ ctx: TickContext) -> Animal? {
         a.ageDays += ctx.dtDays
         b.dailyIn -= ctx.dtDays
-        b.breedCooldown = max(0, b.breedCooldown - ctx.dtDays)
+        if let r = a.breedRestDays { a.breedRestDays = r - ctx.dtDays > 0 ? r - ctx.dtDays : nil }
 
         if let days = a.pregnancyDays {
             let left = days - ctx.dtDays
             if left > 0 { a.pregnancyDays = left; return nil }
             a.pregnancyDays = nil
-            b.breedCooldown = sp.gestationDays
+            a.breedRestDays = sp.gestationDays
             let used = Set(world.animals.values.filter { $0.speciesId == sp.id }.map(\.name))
             let name = Names.animal.filter { !used.contains($0) }.randomElement(using: &rng)
                 ?? Names.animal.randomElement(using: &rng)!
@@ -692,7 +691,7 @@ public final class AnimalSystem: GameSystem {
 
         guard b.dailyIn <= 0 else { return nil }
         // Daily breeding check.
-        guard a.sex == .female, a.state != .escaped, a.happiness > 0.75, b.breedCooldown <= 0,
+        guard a.sex == .female, a.state != .escaped, a.happiness > Breeding.minHappiness, a.breedRestDays == nil,
               a.ageDays >= Self.maturityDays(sp), let h = b.homeId, let info = infos[h], info.inWorld else { return nil }
         let n = groupCounts[h]?[sp.id] ?? 1
         guard n < sp.groupMax, info.tiles.count >= sp.tilesPerAnimal * (n + 1) else { return nil }
@@ -700,7 +699,7 @@ public final class AnimalSystem: GameSystem {
             guard let m = world.animals[id] else { return false }
             return m.speciesId == sp.id && m.sex == .male && m.ageDays >= Self.maturityDays(sp) && m.state != .escaped
         }
-        guard hasMate, chance(0.06) else { return nil }
+        guard hasMate, chance(Breeding.dailyChance) else { return nil }
         a.pregnancyDays = sp.gestationDays
         world.post("\(AnimalText.label(a, sp)) is expecting a baby.", kind: .info, subject: .animal(a.id))
         return nil

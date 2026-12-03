@@ -148,6 +148,8 @@ public final class Animal: Codable, Identifiable {
     public var happiness: Double = 0.6
     /// Days remaining until birth, if pregnant.
     public var pregnancyDays: Double?
+    /// Days a mother rests after a birth before she can conceive again.
+    public var breedRestDays: Double?
     /// Short thoughts for the info panel ("I miss having friends around").
     public var thoughts: [String] = []
 

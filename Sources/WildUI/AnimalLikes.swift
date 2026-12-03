@@ -91,7 +91,7 @@ struct AnimalLikes: View {
     }
 }
 
-private struct LikeRow: View {
+struct LikeRow: View {
     enum State { case yes, partly, no, unknown }
     let state: State
     let text: String
@@ -150,5 +150,50 @@ struct HUDTabs: View {
         }
         .padding(2)
         .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.well.opacity(0.6)))
+    }
+}
+
+/// Breeding status on the animal's Status tab: a one-line verdict that expands to the checklist.
+struct BreedingSection: View {
+    let env: HUDEnv
+    let animal: Animal
+    @AppStorage("animalPanel.breedingOpen") private var open = false
+
+    var body: some View {
+        if let r = Breeding.report(animal, in: env.world) {
+            VStack(alignment: .leading, spacing: 4) {
+                Button { if !r.expecting { open.toggle() } } label: {
+                    HStack(spacing: 6) {
+                        Text("Breeding").hudText(11.5, weight: .bold).foregroundStyle(Theme.inkSoft)
+                        Spacer(minLength: 6)
+                        Image(systemName: r.expecting ? "heart.fill" : r.ready ? "checkmark.circle.fill" : "hourglass")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(r.expecting ? Theme.clay : r.ready ? Theme.leaf : Theme.sun)
+                        Text(r.headline).hudText(11, weight: .semibold)
+                            .foregroundStyle(r.expecting || r.ready ? Theme.leafDark : Theme.ink)
+                            .lineLimit(1)
+                        if !r.expecting {
+                            Image(systemName: open ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 8.5, weight: .bold)).foregroundStyle(Theme.inkFaint)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(r.expecting ? "" : open ? "Hide the checklist" : "Show what a baby needs")
+                if open && !r.expecting {
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(r.conditions, id: \.self) { c in
+                            LikeRow(state: c.met ? .yes : .no, text: c.text, detail: c.detail)
+                        }
+                        if r.ready, animal.sex == .female {
+                            Text("About a \(Int(Breeding.dailyChance * 100))% chance each day.")
+                                .hudText(10).foregroundStyle(Theme.inkFaint)
+                        }
+                    }
+                    .padding(.leading, 2)
+                }
+            }
+        }
     }
 }

@@ -32,6 +32,11 @@ enum FenceArt {
         }
     }
 
+    /// Keeper gate: placeholder until the art team paints a proper one.
+    static func gate(_ type: FenceType, side: EdgeSide) -> SpriteImage {
+        make(type, side: side, damaged: false)
+    }
+
     static func make(_ type: FenceType, side: EdgeSide, damaged: Bool) -> SpriteImage {
         let r = run(side)
         // North faces look away from the sun; west faces catch more of it.

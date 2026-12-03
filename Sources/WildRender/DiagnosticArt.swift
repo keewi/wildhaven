@@ -16,8 +16,9 @@ enum DiagnosticArt {
         switch key {
         case .terrain(let t, let v): s = terrain(t, v)
         case .fence(let type, let side, let damaged): s = fence(type, side, damaged)
+        case .gate(let type, let side): s = fence(type, side, false)
         case .object(let id): s = object(id)
-        case .animal(let sp, let pose, let frame, let baby): s = animal(sp, pose, frame, baby)
+        case .animal(let sp, let pose, let frame, let baby, _): s = animal(sp, pose, frame, baby)
         case .person(let kind, let pose, let frame): s = person(kind, pose, frame)
         case .litter(let k):
             s = bake(CGSize(width: 8, height: 5), anchor: CGPoint(x: 0.5, y: 0.5)) { c, sz in

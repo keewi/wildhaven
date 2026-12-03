@@ -26,10 +26,13 @@ public enum SpriteKey: Hashable {
     case terrain(Terrain, variant: Int)
     /// A fence segment on a north (top-right) or west (top-left) tile edge.
     case fence(FenceType, side: EdgeSide, damaged: Bool)
+    /// The keeper gate in an enclosure's fence: a fence segment with a hinged door staff walk through.
+    case gate(FenceType, side: EdgeSide)
     /// A placed object by `ObjectDef.id`.
     case object(String)
     /// Animals are drawn facing RIGHT; the renderer mirrors them for left.
-    case animal(species: String, pose: AnimalPose, frame: Int, baby: Bool)
+    /// `female` only changes the look where the species shows it (adult lionesses have no mane).
+    case animal(species: String, pose: AnimalPose, frame: Int, baby: Bool, female: Bool = false)
     /// People are drawn facing RIGHT; the renderer mirrors them for left.
     case person(PersonKind, pose: PersonPose, frame: Int)
     case litter(LitterKind)

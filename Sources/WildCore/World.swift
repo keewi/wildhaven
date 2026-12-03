@@ -37,6 +37,8 @@ public final class GameWorld: Codable {
     // Derived indexes (not saved).
     public private(set) var objectAt: [TilePos: Int] = [:]
     public private(set) var enclosureAt: [TilePos: Int] = [:]
+    /// Fence edges that are enclosure keeper gates (staff pass, animals and guests do not).
+    public private(set) var gateEdges: Set<EdgeKey> = []
 
     public init(scenario: ScenarioDef, fill: Terrain = .grass) {
         self.width = scenario.mapWidth
@@ -211,6 +213,7 @@ public final class GameWorld: Codable {
     private func rebuildEnclosureIndex() {
         enclosureAt = [:]
         for e in enclosures.values { for t in e.tiles { enclosureAt[t] = e.id } }
+        gateEdges = Set(enclosures.values.compactMap(\.gate))
     }
 
     // MARK: Walkability
@@ -220,9 +223,10 @@ public final class GameWorld: Codable {
         isPath(b) && !isBlocked(a, b)
     }
 
-    /// Staff walk on any land tile (they use keeper gates, so fences don't block them).
+    /// Staff walk on any land tile, but cross an intact fence only through an enclosure's keeper gate.
     public func staffCanStep(from a: TilePos, to b: TilePos) -> Bool {
         guard let t = terrain(at: b) else { return false }
+        if a != b, isBlocked(a, b), let e = EdgeKey.between(a, b), !gateEdges.contains(e) { return false }
         if t == .water { return false }
         if let o = object(at: b), let c = o.def?.category, c.isGuestBuilding { return false }
         return true

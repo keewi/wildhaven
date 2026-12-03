@@ -64,6 +64,28 @@ enum EnclosureDetector {
         return out.sorted { ($0.y, $0.x) < ($1.y, $1.x) }
     }
 
+    /// Picks the fence edge keepers use as a gate. Keeps `current` while it is still on the boundary.
+    /// Prefers a back or side fence next to a path (out of the guests' view but easy to reach), then any
+    /// fence with dry land outside, so the keeper can always walk up to it.
+    static func chooseGate(_ tiles: Set<TilePos>, in w: GameWorld, current: EdgeKey?) -> EdgeKey? {
+        var best: (EdgeKey, Int, Int, Int)?
+        for t in tiles {
+            for n in t.neighbors4 where !tiles.contains(n) && w.inBounds(n) {
+                guard w.fence(between: t, n) != nil, let e = EdgeKey.between(t, n) else { continue }
+                guard let ter = w.terrain(at: n), ter != .water else { continue }
+                if let o = w.object(at: n), o.def?.category.isGuestBuilding == true { continue }
+                if e == current { return e }
+                let rank: Int
+                if w.isPath(n) { rank = 2 }
+                else if n.neighbors4.contains(where: { w.isPath($0) }) { rank = 0 }
+                else { rank = 1 }
+                let cand = (e, rank, n.y, n.x)
+                if best == nil || (cand.1, cand.2, cand.3) < (best!.1, best!.2, best!.3) { best = cand }
+            }
+        }
+        return best?.0
+    }
+
     /// Recomputes enclosures. Only calls `world.setEnclosures` when something actually changed.
     /// - Parameter announce: post player messages for new, merged and opened enclosures.
     @discardableResult
@@ -112,12 +134,15 @@ enum EnclosureDetector {
             if let e = existing {
                 if e.tiles != tiles { e.tiles = tiles; changed = true }
                 if e.viewingTiles != view { e.viewingTiles = view; changed = true }
+                let gate = chooseGate(tiles, in: w, current: e.gate)
+                if e.gate != gate { e.gate = gate; changed = true }
                 result.append(e)
             } else {
                 while usedNames.contains("Enclosure \(nameCounter)") { nameCounter += 1 }
                 let e = Enclosure(id: w.makeId(), name: "Enclosure \(nameCounter)", tiles: tiles)
                 usedNames.insert(e.name)
                 e.viewingTiles = view
+                e.gate = chooseGate(tiles, in: w, current: nil)
                 result.append(e)
                 newlyCreated.append(e)
                 changed = true

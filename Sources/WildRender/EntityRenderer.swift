@@ -76,8 +76,10 @@ final class EntityRenderer {
     func sync(world: GameWorld, dt: Double) {
         time += dt
         frameStamp &+= 1
-        if world.fenceRevision != fenceRevision {
-            fenceRevision = world.fenceRevision
+        // Gates follow enclosures, so a new enclosure can restyle a fence without the fences changing.
+        let fenceRev = world.fenceRevision &* 31 &+ world.enclosureRevision
+        if fenceRev != fenceRevision {
+            fenceRevision = fenceRev
             syncFences(world)
         }
         if world.objectRevision != objectRevision {
@@ -90,8 +92,9 @@ final class EntityRenderer {
         syncStaff(world)
     }
 
-    static func fenceKey(_ f: Fence, _ e: EdgeKey) -> SpriteKey {
-        .fence(f.type, side: e.side, damaged: GameWorld.fenceVisualState(f.health) >= 1)
+    static func fenceKey(_ f: Fence, _ e: EdgeKey, gate: Bool = false) -> SpriteKey {
+        let damaged = GameWorld.fenceVisualState(f.health) >= 1
+        return gate && !damaged ? .gate(f.type, side: e.side) : .fence(f.type, side: e.side, damaged: damaged)
     }
 
     private func syncFences(_ world: GameWorld) {
@@ -100,7 +103,7 @@ final class EntityRenderer {
             fenceNodes[e] = nil
         }
         for (e, f) in world.fences {
-            let key = Self.fenceKey(f, e)
+            let key = Self.fenceKey(f, e, gate: world.gateEdges.contains(e))
             if var r = fenceNodes[e] {
                 if r.key != key { r.node.apply(Sprites.get(key)); r.key = key; fenceNodes[e] = r }
                 r.node.alpha = f.isBroken ? 0.45 : 1
@@ -236,7 +239,7 @@ final class EntityRenderer {
             default: frame = 0
             }
             update(r, pos: a.pos, facing: a.facing,
-                   key: .animal(species: a.speciesId, pose: pose, frame: frame, baby: a.isBaby), bias: 0.2)
+                   key: .animal(species: a.speciesId, pose: pose, frame: frame, baby: a.isBaby, female: a.sex == .female), bias: 0.2)
         }
         prune(&animalNodes)
     }

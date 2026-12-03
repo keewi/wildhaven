@@ -87,7 +87,10 @@ public final class SpriteFactory {
         var keys: [SpriteKey] = []
         for t in Terrain.allCases { for v in 0..<4 { keys.append(.terrain(t, variant: v)) } }
         for f in FenceType.allCases {
-            for s in EdgeSide.allCases { for d in [false, true] { keys.append(.fence(f, side: s, damaged: d)) } }
+            for s in EdgeSide.allCases {
+                for d in [false, true] { keys.append(.fence(f, side: s, damaged: d)) }
+                keys.append(.gate(f, side: s))
+            }
         }
         for o in ObjectCatalog.all { keys.append(.object(o.id)) }
         for sp in SpeciesCatalog.all {
@@ -104,7 +107,10 @@ public final class SpriteFactory {
         var keys: [SpriteKey] = []
         for t in Terrain.allCases { for v in 0..<4 { keys.append(.terrain(t, variant: v)) } }
         for f in FenceType.allCases {
-            for s in EdgeSide.allCases { for d in [false, true] { keys.append(.fence(f, side: s, damaged: d)) } }
+            for s in EdgeSide.allCases {
+                for d in [false, true] { keys.append(.fence(f, side: s, damaged: d)) }
+                keys.append(.gate(f, side: s))
+            }
         }
         for o in ObjectCatalog.all { keys.append(.object(o.id)) }
         for sp in SpeciesCatalog.all {
@@ -112,6 +118,9 @@ public final class SpriteFactory {
                 for pose in AnimalPose.allCases {
                     for f in 0..<SpriteKey.frameCount(pose) {
                         keys.append(.animal(species: sp.id, pose: pose, frame: f, baby: baby))
+                        if sp.id == "lion" && !baby {
+                            keys.append(.animal(species: sp.id, pose: pose, frame: f, baby: baby, female: true))
+                        }
                     }
                 }
             }
@@ -135,10 +144,12 @@ public final class SpriteFactory {
             return TerrainArt.make(t, variant: variant)
         case let .fence(type, side, damaged):
             return FenceArt.make(type, side: side, damaged: damaged)
+        case let .gate(type, side):
+            return FenceArt.gate(type, side: side)
         case let .object(id):
             return ObjectArt.make(id)
-        case let .animal(species, pose, frame, baby):
-            return AnimalArt.make(species, pose: pose, frame: frame, baby: baby)
+        case let .animal(species, pose, frame, baby, female):
+            return AnimalArt.make(species, pose: pose, frame: frame, baby: baby, female: female)
         case let .person(kind, pose, frame):
             return PersonArt.make(kind, pose: pose, frame: frame)
         case let .litter(kind):

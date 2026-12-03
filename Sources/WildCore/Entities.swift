@@ -77,6 +77,8 @@ public final class Enclosure: Codable, Identifiable {
     public var issues: [String] = []
     /// Path tiles adjacent to this enclosure that guests can view from (recomputed by WildSim).
     public var viewingTiles: [TilePos] = []
+    /// The fence edge keepers walk through (chosen by WildSim; nil until one is found).
+    public var gate: EdgeKey?
 
     public init(id: Int, name: String, tiles: Set<TilePos>) {
         self.id = id

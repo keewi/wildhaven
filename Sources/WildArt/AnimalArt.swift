@@ -28,7 +28,7 @@ enum AnimalArt {
     }
 
     /// Body/size multipliers for swimming and sleeping sprites (they need different canvas extents).
-    static func make(_ species: String, pose: AnimalPose, frame: Int, baby: Bool) -> SpriteImage {
+    static func make(_ species: String, pose: AnimalPose, frame: Int, baby: Bool, female: Bool = false) -> SpriteImage {
         let sp = spec(species)
         let k: CGFloat = baby ? babyScale : 1
         // Extra padding keeps the drop shadow and ripples inside the canvas at every scale.

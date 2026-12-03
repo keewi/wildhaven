@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import WildArt
 import WildCore
@@ -312,7 +313,7 @@ private struct Palette: View {
                 .buttonStyle(.hud(.ghost))
                 .help("Close (Esc)")
             }
-            HUDScroll(axis: .horizontal) {
+            SideScroller(contentWidth: stripWidth, width: min(stripWidth, 900)) {
                 HStack(alignment: .top, spacing: 6) {
                     ForEach(items) { item in
                         PaletteCard(item: item, wide: wide, active: env.session.tool == item.tool,
@@ -327,7 +328,7 @@ private struct Palette: View {
                 }
                 .padding(2)
             }
-            .frame(width: min(stripWidth, 900))
+            .id(category)
             if category == .animals && items.isEmpty {
                 Text("No animals can be adopted in this scenario.").hudText(11.5).foregroundStyle(Theme.inkSoft)
             }
@@ -336,6 +337,71 @@ private struct Palette: View {
         .padding(.vertical, 8)
         .fixedSize(horizontal: true, vertical: true)
         .paintedPanel(radius: 16)
+    }
+}
+
+/// A sideways strip that scrolls with a mouse wheel (up/down moves it left/right), trackpad swipes, or the
+/// arrow buttons that appear at whichever end has more to show. SwiftUI's horizontal ScrollView ignores a
+/// plain mouse wheel on macOS, so the palettes do their own scrolling.
+struct SideScroller<Content: View>: View {
+    let contentWidth: CGFloat
+    let width: CGFloat
+    @ViewBuilder var content: Content
+    @State private var offset: CGFloat = 0
+    @State private var monitor: Any?
+    @State private var hovering = false
+
+    private var maxOffset: CGFloat { max(0, contentWidth - width) }
+
+    var body: some View {
+        let o = min(max(offset, 0), maxOffset)
+        content
+            .fixedSize()
+            .offset(x: -o)
+            .frame(width: width, alignment: .leading)
+            .clipped()
+            .overlay(alignment: .leading) { if o > 0.5 { arrow(-1) } }
+            .overlay(alignment: .trailing) { if o < maxOffset - 0.5 { arrow(1) } }
+            .onHover { inside in
+                hovering = inside
+                inside ? install() : remove()
+            }
+            .onDisappear { remove() }
+            .animation(.easeOut(duration: 0.18), value: offset)
+    }
+
+    private func arrow(_ dir: CGFloat) -> some View {
+        Button { scroll(by: dir * width * 0.75) } label: {
+            Image(systemName: dir < 0 ? "chevron.left" : "chevron.right")
+                .font(.system(size: 13, weight: .bold))
+                .frame(width: 26, height: 44)
+        }
+        .buttonStyle(.hud(.chip))
+        .padding(.horizontal, 2)
+        .help(dir < 0 ? "Show earlier items" : "Show more items")
+    }
+
+    private func scroll(by dx: CGFloat) {
+        offset = min(max(min(max(offset, 0), maxOffset) + dx, 0), maxOffset)
+    }
+
+    private func install() {
+        guard monitor == nil, maxOffset > 0 else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { e in
+            guard hovering else { return e }
+            // Sideways swipes scroll directly; a plain wheel's up/down turns into left/right.
+            let dx = abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) ? -e.scrollingDeltaX : -e.scrollingDeltaY
+            let step = e.hasPreciseScrollingDeltas ? dx : dx * 12
+            guard step != 0 else { return nil }
+            var t = Transaction(); t.disablesAnimations = e.hasPreciseScrollingDeltas
+            withTransaction(t) { scroll(by: step) }
+            return nil   // don't also zoom or pan the map underneath
+        }
+    }
+
+    private func remove() {
+        if let m = monitor { NSEvent.removeMonitor(m) }
+        monitor = nil
     }
 }
 

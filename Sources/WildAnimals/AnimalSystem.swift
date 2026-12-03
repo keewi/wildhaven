@@ -348,7 +348,7 @@ public final class AnimalSystem: GameSystem {
         case .drinking:
             if a.thirst >= 0.98 || b.timer <= 0 { finish(a, b) }
         case .sleeping:
-            let urgent = (a.hunger < 0.15 && canEat(sp, info)) || (a.thirst < 0.15 && !info.drinkTiles.isEmpty)
+            let urgent = (a.hunger < 0.25 && canEat(sp, info)) || (a.thirst < 0.25 && !info.drinkTiles.isEmpty)
             if urgent || (!isNight && a.energy >= 0.95) || (!isNight && b.timer <= 0 && a.energy > 0.6) {
                 finish(a, b)
             }
@@ -374,8 +374,8 @@ public final class AnimalSystem: GameSystem {
         }
         let canEat = canEat(sp, info)
         let canDrink = !info.drinkTiles.isEmpty
-        if a.thirst < 0.2 && canDrink { return go(.drink, a, sp, b, world, info) }
-        if a.hunger < 0.2 && canEat { return go(.eat, a, sp, b, world, info) }
+        if a.thirst < 0.25 && canDrink { return go(.drink, a, sp, b, world, info) }
+        if a.hunger < 0.25 && canEat { return go(.eat, a, sp, b, world, info) }
         if a.energy < 0.25 { return go(.sleep, a, sp, b, world, info) }
         if a.thirst < 0.4 && canDrink { return go(.drink, a, sp, b, world, info) }
         if a.hunger < 0.45 && canEat { return go(.eat, a, sp, b, world, info) }

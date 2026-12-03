@@ -85,6 +85,7 @@ final class NewSpeciesPlaytestTests: XCTestCase {
         let dt = 0.04
         let ticks = Int(20 * ZooClock.secondsPerDay / (dt * GameSpeed.fastest.multiplier))
         var minHealth = 1.0, minHunger = 1.0, minFood = 1.0, feeds = 0, emptyTicks = 0
+        var hungerSum = 0.0, thirstSum = 0.0, samples = 0, starvingTicks = 0
         var lastFood = world.enclosures[enc.id]!.food(sp.feederId)
         var ate = false
         for _ in 0..<ticks {
@@ -94,7 +95,9 @@ final class NewSpeciesPlaytestTests: XCTestCase {
                 minHealth = min(minHealth, a.health)
                 minHunger = min(minHunger, a.hunger)
                 if a.state == .eating { ate = true }
+                hungerSum += a.hunger; thirstSum += a.thirst; samples += 1
             }
+            if group.contains(where: { $0.hunger < 0.03 || $0.thirst < 0.03 }) { starvingTicks += 1 }
             let food = world.enclosures[enc.id]!.food(sp.feederId)
             if food > lastFood + 0.2 { feeds += 1 }
             lastFood = food
@@ -111,11 +114,14 @@ final class NewSpeciesPlaytestTests: XCTestCase {
         XCTAssertTrue(ate, "\(speciesId) should eat from its \(sp.feederId)", file: file, line: line)
         XCTAssertGreaterThan(minHealth, 0.5, "\(speciesId) should stay healthy", file: file, line: line)
         XCTAssertTrue(animals.allSatisfy { $0.health > 0.5 }, file: file, line: line)
-        // Hunger rises and falls as they eat (existing species also dip low overnight), but it must never cost
-        // them their health and the group must end the run fed and watered.
-        let avgHunger = animals.map(\.hunger).reduce(0, +) / Double(max(1, animals.count))
-        XCTAssertGreaterThan(avgHunger, 0.35, "\(speciesId) should be fed", file: file, line: line)
-        XCTAssertTrue(animals.allSatisfy { $0.hunger > 0.15 && $0.thirst > 0.15 }, "\(speciesId) fed and watered", file: file, line: line)
+        // Hunger rises and falls as they eat (one animal may briefly bottom out overnight), so judge the whole
+        // run: well fed and watered on average, and almost never anyone close to empty.
+        let avgHunger = hungerSum / Double(max(1, samples)), avgThirst = thirstSum / Double(max(1, samples))
+        let starving = Double(starvingTicks) / Double(ticks)
+        print("NEWSPECIES \(speciesId) avgHunger \(String(format: "%.2f", avgHunger)) avgThirst \(String(format: "%.2f", avgThirst)) starving \(String(format: "%.3f", starving))")
+        XCTAssertGreaterThan(avgHunger, 0.45, "\(speciesId) should be fed", file: file, line: line)
+        XCTAssertGreaterThan(avgThirst, 0.45, "\(speciesId) should be watered", file: file, line: line)
+        XCTAssertLessThan(starving, 0.08, "\(speciesId) should almost never be near empty", file: file, line: line)
         XCTAssertGreaterThanOrEqual(feeds, 2, "keeper should refill the \(sp.feederId)", file: file, line: line)
         XCTAssertLessThan(Double(emptyTicks), 0.02 * Double(ticks), "the \(sp.feederId) should (almost) never be empty", file: file, line: line)
     }

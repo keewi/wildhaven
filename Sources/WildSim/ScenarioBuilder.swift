@@ -132,6 +132,8 @@ enum ScenarioBuilder {
         }
 
         EnclosureDetector.refresh(w, announce: false)
+        // First steps teaches the game: a fresh zoo starts the guided lesson.
+        if def.id == "firstSteps" { w.progress.lessonStep = 0 }
         w.post("Welcome to \(def.name)! \(def.blurb)", kind: .info)
         if !def.goals.isEmpty {
             w.post("Goals: " + def.goals.map(\.description).joined(separator: "; ") + ".", kind: .info)

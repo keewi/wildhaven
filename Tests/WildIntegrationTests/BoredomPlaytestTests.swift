@@ -83,7 +83,8 @@ final class BoredomPlaytestTests: XCTestCase {
         XCTAssertTrue(texts.contains { $0.contains("are bored") && $0.contains("Care") }, "\(texts.suffix(6))")
         XCTAssertTrue(r.world.enclosures[r.encId]!.issues.contains { $0.contains("nothing to play with") },
                       "\(r.world.enclosures[r.encId]!.issues)")
-        let bored = r.world.animals.values.first { $0.fun < 0.25 }
+        // Only an animal with nothing more pressing on its mind (hunger and thirst thoughts come first).
+        let bored = r.world.animals.values.first { $0.fun < 0.25 && $0.hunger > 0.5 && $0.thirst > 0.5 && $0.health > 0.8 }
         if let bored { XCTAssertTrue(bored.thoughts.contains { $0.contains("toy") }, "\(bored.thoughts)") }
     }
 }

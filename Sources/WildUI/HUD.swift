@@ -182,11 +182,12 @@ struct HUDRoot: View {
                     VStack(alignment: .leading, spacing: 8) {
                         StatsBar(env: env)
                         MessageTicker(env: env)
+                        if Lesson.isActive(env.world) { LessonCard(env: env) }
                         if ui.panel == .goals { GoalsPanel(env: env).transition(.opacity) }
                         if ui.panel == .messages { MessagesPanel(env: env).transition(.opacity) }
                         if ui.panel == .staff { StaffPanel(env: env).transition(.opacity) }
-                        if ui.panel == nil {
-                            TutorialCard(env: env)
+                        if ui.panel == nil && !Lesson.isActive(env.world) {
+                            if env.world.scenario.id != "firstSteps" { TutorialCard(env: env) }
                             GoalsTracker(env: env)
                         }
                     }
@@ -243,6 +244,18 @@ struct HUDRoot: View {
             // A better medal after the win brings the banner back to show it.
             if env.world.goalsMet, new.medal > old.medal, old.scenarioId == new.scenarioId { ui.bannerDismissed = false }
             if let c = Celebration.make(from: old, to: new, world: env.world) { ui.celebration = c }
+        }
+        .onChange(of: LessonProgress(env), initial: true) { old, new in
+            let w = env.world
+            if new.done, let step = Lesson.current(w) {
+                env.session.showToast("Done: \(step.title)")
+                Lesson.advance(w)
+                return
+            }
+            // A new step (or a zoo just loaded mid-lesson): point the camera at where it happens.
+            if new.step != old.step || old == new, let step = Lesson.current(w), let f = step.focus?(w) {
+                env.session.cameraFocusRequest = f
+            }
         }
         .task(id: ui.celebration?.id) {
             guard ui.celebration != nil else { return }
@@ -308,7 +321,7 @@ enum HUDKeys {
         case "f": ui.toggle(.finances, session: session); return true
         case "g": ui.toggle(.goals, session: session); return true
         case "m": ui.toggle(.messages, session: session); return true
-        case "s": ui.toggle(.staff, session: session); return true
+        case "t": ui.toggle(.staff, session: session); return true
         case "h", "?", "/":
             ui.showControls = true
             ui.open(.menu, session: session)

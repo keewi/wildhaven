@@ -120,6 +120,7 @@ struct ControlsBar: View {
                 speedButton(.paused, symbol: "pause.fill", help: "Pause (Space)")
                 speedButton(.normal, label: "1×", help: "Normal speed (1)")
                 speedButton(.fast, label: "2×", help: "Fast (2)")
+                    .lessonPulse(Lesson.target(env) == .control(.fastSpeed), radius: 10)
                 speedButton(.fastest, label: "4×", help: "Fastest (3)")
             }
             .padding(2)
@@ -135,7 +136,8 @@ struct ControlsBar: View {
             HStack(spacing: 2) {
                 panelButton(.finances, icon: .finances, help: "Finances (F)")
                 panelButton(.goals, icon: .goals, help: "Goals (G)")
-                panelButton(.staff, icon: .staff, help: "Staff (S)")
+                    .lessonPulse(Lesson.target(env) == .control(.goalsButton), radius: 10)
+                panelButton(.staff, icon: .staff, help: "Staff (T)")
                 panelButton(.messages, symbol: "envelope.fill", help: "Messages (M)")
                 Button {
                     ui.toggle(.menu, session: session)

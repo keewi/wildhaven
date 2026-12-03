@@ -563,7 +563,7 @@ struct ControlsList: View {
         ("B", "Bulldoze"),
         ("Space", "Pause / resume"),
         ("1  2  3", "Normal, fast and fastest speed"),
-        ("F  G  S  M", "Finances, goals, staff, messages"),
+        ("F  G  T  M", "Finances, goals, staff (team), messages"),
         ("H or ?", "These controls"),
         ("⌘S", "Save the zoo"),
     ]

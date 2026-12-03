@@ -245,6 +245,7 @@ private struct Toolbar: View {
                                open: env.ui.category == cat) {
                     tap(cat)
                 }
+                .lessonPulse(Lesson.target(env) == .category(cat))
             }
         }
         .padding(6)
@@ -331,7 +332,8 @@ private struct Palette: View {
                 HStack(alignment: .top, spacing: 6) {
                     ForEach(items) { item in
                         PaletteCard(item: item, wide: wide, active: env.session.tool == item.tool,
-                                    affordable: item.cost <= env.world.finance.cash) {
+                                    affordable: item.cost <= env.world.finance.cash,
+                                    highlighted: Lesson.target(env) == .paletteItem(item.id)) {
                             let picking = env.session.tool != item.tool
                             env.session.tool = picking ? item.tool : .select
                             // Tuck the palette away once something is picked so it never covers the map;
@@ -445,6 +447,7 @@ private struct PaletteCard: View {
     let wide: Bool
     let active: Bool
     let affordable: Bool
+    var highlighted = false
     let action: () -> Void
     @State private var hovered = false
 
@@ -467,6 +470,7 @@ private struct PaletteCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .lessonPulse(highlighted, radius: 11, arrow: false)
         .onHover { hovered = $0 }
         .animation(.easeOut(duration: 0.12), value: hovered)
         .help(item.blurb ?? item.detail ?? item.name)

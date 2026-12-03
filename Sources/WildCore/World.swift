@@ -386,6 +386,8 @@ public struct ScenarioProgress: Codable, Sendable, Hashable {
     public var babiesBorn = 0
     public var wonDay: Double?
     public var medal: Medal?
+    /// The guided lesson's current step (First steps only); nil once finished or skipped, or in other scenarios.
+    public var lessonStep: Int?
 
     public init() {}
 
@@ -400,6 +402,7 @@ public struct ScenarioProgress: Codable, Sendable, Hashable {
         babiesBorn = try c.decodeIfPresent(Int.self, forKey: .babiesBorn) ?? 0
         wonDay = try c.decodeIfPresent(Double.self, forKey: .wonDay)
         medal = try c.decodeIfPresent(Medal.self, forKey: .medal)
+        lessonStep = try c.decodeIfPresent(Int.self, forKey: .lessonStep)
     }
 
     /// Goal index → day completed, for one tier.

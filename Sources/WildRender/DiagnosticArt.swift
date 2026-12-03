@@ -154,6 +154,10 @@ enum DiagnosticArt {
             case "lion": return (CGSize(width: 30, height: 18), 0xC99A55)
             case "zebra": return (CGSize(width: 30, height: 22), 0xEDEDED)
             case "penguin": return (CGSize(width: 8, height: 12), 0x3E4A56)
+            case "hippo": return (CGSize(width: 40, height: 20), 0xA0808E)
+            case "kangaroo": return (CGSize(width: 18, height: 26), 0xD49866)
+            case "flamingo": return (CGSize(width: 12, height: 26), 0xF7A0AE)
+            case "polarBear": return (CGSize(width: 36, height: 22), 0xEFE7D5)
             default: return (CGSize(width: 24, height: 18), 0xCC66AA)
             }
         }()

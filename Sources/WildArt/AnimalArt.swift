@@ -23,6 +23,10 @@ enum AnimalArt {
         case "zebra": return Spec(size: CGSize(width: 42, height: 38), origin: P(20, 6), contact: (0, 11))
         case "giraffe": return Spec(size: CGSize(width: 50, height: 58), origin: P(19, 6), contact: (1, 11))
         case "penguin": return Spec(size: CGSize(width: 27, height: 22), origin: P(10, 5), contact: (0, 4))
+        case "hippo": return Spec(size: CGSize(width: 56, height: 32), origin: P(23, 6), contact: (2, 16))
+        case "kangaroo": return Spec(size: CGSize(width: 44, height: 42), origin: P(23, 6), contact: (-2, 9))
+        case "flamingo": return Spec(size: CGSize(width: 32, height: 38), origin: P(14, 5), contact: (0.5, 4.5))
+        case "polarBear": return Spec(size: CGSize(width: 54, height: 34), origin: P(24, 6), contact: (0, 15))
         default: return Spec(size: CGSize(width: 40, height: 34), origin: P(20, 6), contact: (0, 10))
         }
     }
@@ -44,7 +48,7 @@ enum AnimalArt {
             Bake.contactShadow(c, at: P(cx, 0), rx: rx, ry: max(1.1, 2.2 * k), opacity: 0.36)
         }
         let overlay: ((Canvas) -> Void)? = swim ? { c in
-            ripple(c, y: waterline, rx: sp.contact.rx * k * 0.8, frame: f, small: species == "penguin" || baby)
+            ripple(c, y: waterline, rx: sp.contact.rx * k * 0.8, frame: f, small: species == "penguin" || species == "flamingo" || baby)
         } : nil
 
         return Bake.character(size: size, origin: origin, shadowScale: swim ? 0.6 : 1, shadowOpacity: swim ? 0.25 : PostFX.dropShadowOpacity,
@@ -61,6 +65,10 @@ enum AnimalArt {
             case "zebra": Zebra.draw(c, g, baby: baby)
             case "giraffe": Giraffe.draw(c, g, baby: baby)
             case "penguin": Penguin.draw(c, g, baby: baby)
+            case "hippo": Hippo.draw(c, g, baby: baby)
+            case "kangaroo": Kangaroo.draw(c, g, baby: baby)
+            case "flamingo": Flamingo.draw(c, g, baby: baby)
+            case "polarBear": PolarBear.draw(c, g, baby: baby)
             default: Zebra.draw(c, g, baby: baby)
             }
         }
@@ -74,6 +82,10 @@ enum AnimalArt {
         case "zebra": return 9
         case "giraffe": return 16
         case "penguin": return 2.2
+        case "hippo": return 11.5
+        case "kangaroo": return 8
+        case "flamingo": return 7.5
+        case "polarBear": return 10.5
         default: return 8
         }
     }
@@ -219,6 +231,21 @@ enum AnimalArt {
             return f.p + f.n * (w * 0.5 - thick * 0.25)
         }
         c.shade(Shape.tube(line, thick, thick * 0.75), pal, highlight: 0.3, shadow: 0.2)
+    }
+
+    /// Rotates `p` by `angle` around `pivot`.
+    static func rot(_ p: CGPoint, around pivot: CGPoint, _ angle: CGFloat) -> CGPoint {
+        let d = p - pivot
+        return pivot + P(d.x * cos(angle) - d.y * sin(angle), d.x * sin(angle) + d.y * cos(angle))
+    }
+
+    /// Where `place(from: pivot, to:)` must put the pivot so that `tip` (a point of the untransformed drawing)
+    /// lands exactly at height `groundY` (and at `x`, if given) after rotating by `rotate` and scaling by `scale`.
+    /// Used by eating poses so a muzzle or beak really reaches the ground at every scale.
+    static func dropTarget(pivot: CGPoint, tip: CGPoint, rotate: CGFloat, scale: CGFloat, groundY: CGFloat, x: CGFloat? = nil) -> CGPoint {
+        let d = (tip - pivot) * scale
+        let w = P(d.x * cos(rotate) - d.y * sin(rotate), d.x * sin(rotate) + d.y * cos(rotate))
+        return P((x ?? (pivot.x + w.x)) - w.x, groundY - w.y)
     }
 
     static func blush(_ c: Canvas, _ p: CGPoint, _ r: CGFloat) {

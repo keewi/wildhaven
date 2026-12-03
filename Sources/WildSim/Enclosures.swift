@@ -66,13 +66,15 @@ enum EnclosureDetector {
 
     /// Picks the fence edge keepers use as a gate. Keeps `current` while it is still on the boundary.
     /// Prefers a back or side fence next to a path (out of the guests' view but easy to reach), then any
-    /// fence with dry land outside, so the keeper can always walk up to it.
+    /// fence with dry land on both sides, so the keeper can always walk through it.
     static func chooseGate(_ tiles: Set<TilePos>, in w: GameWorld, current: EdgeKey?) -> EdgeKey? {
         var best: (EdgeKey, Int, Int, Int)?
         for t in tiles {
             for n in t.neighbors4 where !tiles.contains(n) && w.inBounds(n) {
                 guard w.fence(between: t, n) != nil, let e = EdgeKey.between(t, n) else { continue }
                 guard let ter = w.terrain(at: n), ter != .water else { continue }
+                // Dry land on the inside too, or a keeper walking in through the gate would be stuck at the pool.
+                guard w.terrain(at: t) != .water else { continue }
                 if let o = w.object(at: n), o.def?.category.isGuestBuilding == true { continue }
                 if e == current { return e }
                 let rank: Int

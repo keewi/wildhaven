@@ -34,7 +34,7 @@ keeps them happy, attracts guests and balances the budget.
 ## Animals
 - Needs (0...1, 1 = satisfied): hunger, thirst, energy, social, environment, fun, health.
   - hunger falls ~0.3/day; animals eat standing beside their species' feeder (Care palette): hay rack for
-    elephants, zebras and giraffes, meat tray for lions, fish bucket for penguins. Eating uses `Enclosure.food`,
+    elephants, zebras, giraffes, hippos and kangaroos, meat tray for lions, fish bucket for penguins, flamingos and polar bears. Eating uses `Enclosure.food`,
     the stock in that enclosure's feeders; keepers refill it to 1. No matching feeder = no food.
   - thirst falls ~0.35/day; animals drink beside a water trough or at the edge of a pond. No water = no drinking.
   - Adopting into an enclosure without the right feeder or water posts a tip pointing at the Care palette.

@@ -22,6 +22,9 @@ enum AnimalText {
         case "lion": return "pride"
         case "penguin": return "colony"
         case "elephant", "zebra", "giraffe": return "herd"
+        case "hippo": return "pod"
+        case "kangaroo": return "mob"
+        case "flamingo": return "flock"
         default: return "family"
         }
     }

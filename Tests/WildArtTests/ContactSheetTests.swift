@@ -347,3 +347,69 @@ extension ContactSheetTests {
         try save(ctx.makeImage()!, "sheet-fixes-water.png")
     }
 }
+
+extension ContactSheetTests {
+    static let newSpecies = ["hippo", "kangaroo", "flamingo", "polarBear"]
+
+    /// Every pose, frame and baby of the newer species, one sheet each, plus the penguin's pecking pose.
+    func testRenderNewSpeciesSheets() throws {
+        let f = SpriteFactory.shared
+        for sp in Self.newSpecies {
+            XCTAssertNotNil(SpeciesCatalog.def(sp))
+            var keys: [SpriteKey] = []
+            for baby in [false, true] {
+                for pose in AnimalPose.allCases {
+                    for fr in 0..<SpriteKey.frameCount(pose) { keys.append(.animal(species: sp, pose: pose, frame: fr, baby: baby)) }
+                }
+            }
+            try renderSheet(keys, f, name: "sheet-\(sp).png", cols: 6, cellW: 64, cellH: 56, zoom: 5)
+        }
+        var line: [SpriteKey] = []
+        for sp in ["elephant", "lion", "zebra", "giraffe", "penguin"] + Self.newSpecies {
+            line.append(.animal(species: sp, pose: .stand, frame: 0, baby: false))
+        }
+        for sp in ["penguin"] + Self.newSpecies {
+            for baby in [false, true] { line.append(.animal(species: sp, pose: .eat, frame: 0, baby: baby)) }
+        }
+        try renderSheet(line, f, name: "sheet-new-species-lineup.png", cols: 9, cellW: 64, cellH: 60, zoom: 4)
+    }
+
+    /// The eating poses really reach the ground: some opaque head/beak pixel sits in the bottom rows
+    /// at the front of the sprite (in front of the anchor), not just the feet.
+    func testEatPosesReachTheGround() {
+        let f = SpriteFactory()
+        for sp in ["penguin"] + Self.newSpecies {
+            for baby in [false, true] {
+                let stand = f.sprite(.animal(species: sp, pose: .stand, frame: 0, baby: baby))
+                let eat = f.sprite(.animal(species: sp, pose: .eat, frame: 0, baby: baby))
+                // Front-most opaque column near the ground must be further forward when eating than when standing.
+                let a = frontmostGroundPixel(eat), b = frontmostGroundPixel(stand)
+                XCTAssertGreaterThan(a, b + 0.5, "\(sp) baby=\(baby): eat pose should put the head down in front at ground level")
+            }
+        }
+    }
+
+    /// Points right of the anchor of the front-most opaque pixel within 2pt of the ground line.
+    private func frontmostGroundPixel(_ s: SpriteImage) -> CGFloat {
+        let img = s.cgImage
+        let w = img.width, h = img.height
+        var data = [UInt8](repeating: 0, count: w * h * 4)
+        let ctx = CGContext(data: &data, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let pxPerPt = CGFloat(w) / s.size.width
+        let groundRow = s.anchor.y * CGFloat(h)   // from the bottom
+        let ax = s.anchor.x * CGFloat(w)
+        var best: CGFloat = -.infinity
+        let lo = Int(groundRow), hi = Int(groundRow + 2 * pxPerPt)
+        for yb in lo...hi {
+            let row = h - 1 - yb   // memory row 0 is the top
+            guard row >= 0 && row < h else { continue }
+            for x in stride(from: w - 1, through: 0, by: -1) where data[(row * w + x) * 4 + 3] > 200 {
+                best = max(best, (CGFloat(x) - ax) / pxPerPt)
+                break
+            }
+        }
+        return best
+    }
+}

@@ -236,6 +236,30 @@ public enum SpeciesCatalog {
                    minFenceStrength: 1, swims: true, popularity: 0.8, walkSpeed: 0.6, lifespanYears: 20,
                    gestationDays: 40, foodCostPerMonth: 100,
                    blurb: "Social swimmers that need snow and cold water. Use a glass barrier for the best view."),
+        SpeciesDef(id: "hippo", name: "Hippo", cost: 8000,
+                   terrainPrefs: [.water: 0.45, .dirt: 0.35, .grass: 0.2],
+                   tilesPerAnimal: 22, groupMin: 2, groupMax: 6, likedObjects: ["boulder", "tallGrass", "palm"],
+                   minFenceStrength: 3, swims: true, popularity: 0.85, walkSpeed: 0.6, lifespanYears: 45,
+                   gestationDays: 100, foodCostPerMonth: 600,
+                   blurb: "Spend their days wallowing. Give them a big pool, a muddy bank and a sturdy wall."),
+        SpeciesDef(id: "kangaroo", name: "Kangaroo", cost: 3500,
+                   terrainPrefs: [.grass: 0.55, .dirt: 0.3, .sand: 0.15],
+                   tilesPerAnimal: 12, groupMin: 3, groupMax: 10, likedObjects: ["oak", "bush", "tallGrass"],
+                   minFenceStrength: 2, swims: false, popularity: 0.7, walkSpeed: 1.2, lifespanYears: 20,
+                   gestationDays: 35, foodCostPerMonth: 180,
+                   blurb: "Bouncy grazers that live in mobs. A wooden fence won't stop a determined hop."),
+        SpeciesDef(id: "flamingo", name: "Flamingo", cost: 2000,
+                   terrainPrefs: [.water: 0.45, .sand: 0.4, .grass: 0.15],
+                   tilesPerAnimal: 4, groupMin: 6, groupMax: 20, likedObjects: ["palm", "flowerBed"],
+                   minFenceStrength: 1, swims: true, popularity: 0.75, walkSpeed: 0.7, lifespanYears: 40,
+                   gestationDays: 30, foodCostPerMonth: 120,
+                   blurb: "Wading birds that only feel at home in a big flock around a sandy lagoon."),
+        SpeciesDef(id: "polarBear", name: "Polar bear", cost: 8500,
+                   terrainPrefs: [.snow: 0.55, .water: 0.3, .rock: 0.15],
+                   tilesPerAnimal: 26, groupMin: 2, groupMax: 4, likedObjects: ["iceRock", "ballToy", "rockCave"],
+                   minFenceStrength: 3, swims: true, popularity: 0.92, walkSpeed: 0.75, lifespanYears: 25,
+                   gestationDays: 70, foodCostPerMonth: 650,
+                   blurb: "Powerful swimmers who need snow, deep cold water and a stone wall."),
     ]
 
     private static let byId: [String: SpeciesDef] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
@@ -346,17 +370,28 @@ public enum ScenarioCatalog {
                     blurb: "Lots of money, lots of land and no goals. Build the zoo you want.",
                     startingCash: 500_000, mapWidth: 80, mapHeight: 80,
                     goals: [], deadlineDays: nil, allowedSpecies: [], starterKit: false),
+        ScenarioDef(id: "riverbank", name: "Riverbank rescue",
+                    blurb: "A river zoo needs new homes for hippos and flamingos. Dig pools, keep the water animals happy and win back the crowds.",
+                    startingCash: 60_000, mapWidth: 56, mapHeight: 56,
+                    goals: [ScenarioGoal(.speciesCount, 3), ScenarioGoal(.animalHappiness, 70), ScenarioGoal(.guestsInZoo, 60)],
+                    deadlineDays: 540, allowedSpecies: ["hippo", "flamingo", "zebra", "elephant"], starterKit: true),
+        ScenarioDef(id: "iceAndOutback", name: "Ice and outback",
+                    blurb: "Bare land and two climates: build a frozen coast for polar bears and penguins and a grassy run for kangaroos.",
+                    startingCash: 85_000, mapWidth: 64, mapHeight: 64,
+                    goals: [ScenarioGoal(.speciesCount, 3), ScenarioGoal(.zooRating, 60), ScenarioGoal(.cash, 60_000)],
+                    deadlineDays: 720, allowedSpecies: ["polarBear", "penguin", "kangaroo", "lion"], starterKit: false),
     ]
 
     public static func def(_ id: String) -> ScenarioDef? { all.first { $0.id == id } }
 }
 
 public extension SpeciesDef {
-    /// The feeder this species eats from: grazers and browsers take hay, lions meat, penguins fish.
+    /// The feeder this species eats from: grazers and browsers (incl. hippos and kangaroos) take hay,
+    /// lions meat, penguins, flamingos and polar bears fish.
     var feederId: String {
         switch id {
         case "lion": return "meatTray"
-        case "penguin": return "fishBucket"
+        case "penguin", "flamingo", "polarBear": return "fishBucket"
         default: return "hayRack"
         }
     }

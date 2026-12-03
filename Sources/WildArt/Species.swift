@@ -513,7 +513,29 @@ enum Penguin {
         var tilt: CGFloat = 0
         var pivotP = P(0, 0)
         if g.pose == .walk { tilt = 0.13 * sin(g.phase) }
-        if g.pose == .eat { tilt = -1.15; pivotP = P(2.2, 0.6) }   // bends right over, beak to the ground
+        let headK: CGFloat = baby ? 1.2 : 1
+        let hc = P(0.8, 12.6)
+        let eat = g.pose == .eat
+        // Pecking: the body leans forward over its feet, the head drops in front of the chest on a stretched
+        // neck and the beak tip lands on the ground (solved, so it holds at every head scale).
+        let eatHeadRot: CGFloat = -1.3
+        let beakTip = hc + P(5.2, -0.4)
+        if eat { tilt = -0.72; pivotP = P(0.8, 0.6) }
+        func head(_ hc: CGPoint) {
+            let head = Shape.circle(hc, 3.2)
+            c.shade(head, backPal, highlight: 0.55, shadow: 0.4)
+            if baby {
+                c.clipped(head) { c.blob(hc + P(1.6, -0.6), 2.2, 1.8, hex(0xFFFFFF, 0.9)) }
+            } else {
+                // golden cheek accent
+                c.clipped(head) { c.blob(hc + P(0.6, -1.8), 1.5, 1.2, hex(0xF6C14E, 0.85)) }
+            }
+            let beak = Shape.blob([hc + P(2.4, 0.6), hc + P(5.2, -0.4), hc + P(2.6, -0.9)], tension: 0.6)
+            c.shade(beak, orange, highlight: 0.5, shadow: 0.2)
+            c.hairline(beak, alpha: 0.5, width: 0.25)
+            AnimalArt.eye(c, hc + P(1.5, 0.9), baby ? 0.72 : 0.6, closed: lying)
+            if baby { AnimalArt.blush(c, hc + P(1.6, -0.6), 0.8) }
+        }
         if lying { tilt = -1.45; pivotP = P(1, 2.6) }
         if swim { tilt = -1.05; pivotP = P(0, 2) }
         let feetVisible = !swim
@@ -534,30 +556,25 @@ enum Penguin {
                 c.shade(bellyP, baby ? Pal(0xF4F2EE, 0xE2DED8, 0xB8B2AA) : belly, highlight: 0.5, shadow: 0.35, lightDir: P(0.9, 0.4))
             }
             // head
-            let hc = P(0.8, 12.6 + yb)
-            let headK: CGFloat = baby ? 1.2 : 1
-            AnimalArt.pivot(c, hc, rotate: g.pose == .walk ? g.nod * 2 : (g.pose == .eat ? -1.0 : 0), scale: headK) {
-                let head = Shape.circle(hc, 3.2)
-                c.shade(head, backPal, highlight: 0.55, shadow: 0.4)
-                if baby {
-                    c.clipped(head) { c.blob(hc + P(1.6, -0.6), 2.2, 1.8, hex(0xFFFFFF, 0.9)) }
-                } else {
-                    // golden cheek accent
-                    c.clipped(head) { c.blob(hc + P(0.6, -1.8), 1.5, 1.2, hex(0xF6C14E, 0.85)) }
-                }
-                let beak = Shape.blob([hc + P(2.4, 0.6), hc + P(5.2, -0.4), hc + P(2.6, -0.9)], tension: 0.6)
-                c.shade(beak, orange, highlight: 0.5, shadow: 0.2)
-                c.hairline(beak, alpha: 0.5, width: 0.25)
-                AnimalArt.eye(c, hc + P(1.5, 0.9), baby ? 0.72 : 0.6, closed: lying)
-                if baby { AnimalArt.blush(c, hc + P(1.6, -0.6), 0.8) }
+            let hc = hc + P(0, yb)
+            if !eat {
+                AnimalArt.pivot(c, hc, rotate: g.pose == .walk ? g.nod * 2 : 0, scale: headK) { head(hc) }
             }
             // flipper
-            let flap: CGFloat = g.pose == .walk ? 0.3 + 0.25 * sin(g.phase) : (swim ? 0.9 + g.bob : 0.15)
+            let flap: CGFloat = g.pose == .walk ? 0.3 + 0.25 * sin(g.phase) : (swim ? 0.9 + g.bob : (eat ? 0.45 : 0.15))
             AnimalArt.pivot(c, P(-1.6, 9 + yb), rotate: flap) {
                 let fl = Shape.blob([P(-1.6, 9.4 + yb), P(-3.2, 6 + yb), P(-3.0, 2.6 + yb), P(-1.6, 3.6 + yb), P(-0.6, 7.6 + yb)], tension: 1)
                 c.shade(fl, backPal.darker(0.1), highlight: 0.4, shadow: 0.3)
                 c.hairline(fl, alpha: 0.6)
             }
+        }
+        if eat {
+            let to = AnimalArt.dropTarget(pivot: hc, tip: beakTip, rotate: eatHeadRot, scale: headK, groundY: 0.3, x: 6.8)
+            let top = AnimalArt.rot(P(0.6, 11.2), around: pivotP, tilt)
+            let neck = Shape.tube([top, top.lerp(to, 0.5) + P(0.8, 0.4), to], 4.6, 4.2 * headK)
+            c.shade(neck, backPal, highlight: 0.4, shadow: 0.35, lightDir: P(0.6, 1))
+            c.clipped(neck) { c.blob(to + P(-1.2, 0.4), 2.2, 3.0, (baby ? Pal(0xF4F2EE, 0xE2DED8, 0xB8B2AA) : belly).mid.alpha(0.85)) }
+            AnimalArt.place(c, from: hc, to: to, rotate: eatHeadRot, scale: headK) { head(hc) }
         }
     }
 }

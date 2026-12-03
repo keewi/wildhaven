@@ -286,7 +286,9 @@ public extension GameWorld {
     static func fenceClearance(_ species: String, baby: Bool) -> Double {
         if baby { return 0.5 }
         switch species {
-        case "elephant", "hippo": return 0.72
+        case "elephant": return 0.72
+        case "hippo": return 0.68
+        case "polarBear": return 0.64
         case "giraffe": return 0.62
         case "zebra", "lion", "kangaroo": return 0.58
         default: return 0.5

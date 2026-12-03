@@ -209,7 +209,7 @@ private struct GuestInfo: View {
             HappinessHeadline(value: g.happiness)
             VStack(spacing: 3) {
                 FactRow(label: "Cash", value: Fmt.money(g.cash))
-                FactRow(label: "Time in zoo", value: "\(Int(g.minutesInZoo)) min")
+                FactRow(label: "Time in zoo", value: Self.visitLength(g.minutesInZoo))
                 if g.carryingTrash { FactRow(label: "Holding", value: "Some trash", valueColor: Theme.sun) }
             }
             SectionLabel("Needs")
@@ -588,5 +588,14 @@ private struct TileInfo: View {
                 Text("Guests arrive and leave here.").hudText(11).foregroundStyle(Theme.inkFaint)
             }
         }
+    }
+}
+
+private extension GuestInfo {
+    /// `minutesInZoo` counts game-clock seconds / 60; show it as time on the zoo's clock (a day is 24 hours).
+    static func visitLength(_ minutesInZoo: Double) -> String {
+        let gameMinutes = Int(minutesInZoo * 60 / ZooClock.secondsPerDay * 24 * 60)
+        let h = gameMinutes / 60, m = gameMinutes % 60
+        return h > 0 ? "\(h) h \(m) min" : "\(m) min"
     }
 }

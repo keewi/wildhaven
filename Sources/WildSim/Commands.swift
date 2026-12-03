@@ -26,6 +26,7 @@ extension ZooController {
         case .paintTerrain(let t, let tiles): return paint(t, tiles, commit)
         case .buildFence(let type, let edges): return buildFences(type, edges, commit)
         case .removeFences(let edges): return removeFences(edges, commit)
+        case .setGate(let edge): return setGate(edge, commit)
         case .placeObject(let defId, let at, let rotation): return placeObject(defId, at, rotation, commit)
         case .bulldoze(let at): return bulldoze(at, commit)
         case .adoptAnimal(let speciesId, let at): return adopt(speciesId, at, commit)
@@ -132,6 +133,26 @@ extension ZooController {
             EnclosureDetector.refresh(world)
         }
         return CommandResult(success: true, message: skip.map { "Some sections were skipped: \($0)" }, cost: cost)
+    }
+
+    private func setGate(_ edge: EdgeKey, _ commit: Bool) -> CommandResult {
+        guard let f = world.fence(at: edge) else { return .fail("Click a fence to put the gate there") }
+        let (a, b) = edge.tiles
+        let encA = world.enclosure(at: a), encB = world.enclosure(at: b)
+        guard let enc = encA ?? encB else { return .fail("Gates go in an enclosure's fence") }
+        if enc.gate == edge { return .fail("The keeper gate is already here") }
+        let outside = encA === enc ? b : a
+        guard world.inBounds(outside), let t = world.terrain(at: outside), t != .water,
+              world.object(at: outside)?.def?.category.isGuestBuilding != true else {
+            return .fail("Keepers need dry land outside the gate")
+        }
+        _ = f
+        if commit {
+            enc.gate = edge
+            world.setEnclosures(Array(world.enclosures.values))   // re-index gates and redraw fences
+            world.post("Moved \(enc.name)'s keeper gate.", kind: .info, subject: .enclosure(enc.id))
+        }
+        return CommandResult(success: true)
     }
 
     private func removeFences(_ edges: [EdgeKey], _ commit: Bool) -> CommandResult {

@@ -581,7 +581,7 @@ public final class AnimalSystem: GameSystem {
         if world.terrain(at: a.pos.tile) == .water { return }
         let id = world.makeId()
         let jitter = Vec2(Double.random(in: -0.2...0.2, using: &rng), Double.random(in: -0.2...0.2, using: &rng))
-        world.litter[id] = Litter(id: id, kind: .dung, pos: a.pos + jitter)
+        world.litter[id] = Litter(id: id, kind: .dung, pos: world.bodyPosition(of: a) + jitter)
     }
 
     static func maturityDays(_ sp: SpeciesDef) -> Double { min(3, max(1, sp.lifespanYears * 0.08)) * 360 }

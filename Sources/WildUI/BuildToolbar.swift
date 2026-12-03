@@ -83,7 +83,7 @@ enum BuildCategory: String, CaseIterable, Identifiable {
         case .select: return .select
         case .terrain: return .terrain
         case .path: return .paths
-        case .fence, .removeFence: return .fences
+        case .fence, .removeFence, .gate: return .fences
         case .animal: return .animals
         case .staff: return .staff
         case .bulldoze: return .bulldoze
@@ -133,6 +133,9 @@ struct PaletteItem: Identifiable {
             }
             out.append(PaletteItem(id: "f-remove", name: "Remove fence", sprite: .fence(.wood, side: .north, damaged: true),
                                    tool: .removeFence, cost: 0, priceText: "25% refund"))
+            out.append(PaletteItem(id: "f-gate", name: "Keeper gate", sprite: .gate(.wood, side: .north),
+                                   tool: .gate, cost: 0, priceText: "Free",
+                                   detail: "Click an enclosure fence to move its gate there"))
             return out
         case .scenery:
             return objects(world) { $0 == .scenery }
@@ -181,6 +184,7 @@ struct PaletteItem: Identifiable {
         case .path: return "Build path"
         case .fence(let f): return "Build \(f.displayName.lowercased())"
         case .removeFence: return "Remove fences"
+        case .gate: return "Move keeper gate"
         case .object(let id): return "Place \(ObjectCatalog.def(id)?.name.lowercased() ?? id)"
         case .animal(let id): return "Adopt \(SpeciesCatalog.def(id)?.name.lowercased() ?? id)"
         case .staff(let r): return "Hire \(r.displayName.lowercased())"

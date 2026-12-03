@@ -280,3 +280,32 @@ public extension GameWorld {
         feederIds(in: e).map { ($0, e.food($0)) }.min { $0.1 < $1.1 }
     }
 }
+
+public extension GameWorld {
+    /// How far (in tiles) a species' body reaches from its feet; bigger animals keep further from fences.
+    static func fenceClearance(_ species: String, baby: Bool) -> Double {
+        if baby { return 0.5 }
+        switch species {
+        case "elephant", "hippo": return 0.72
+        case "giraffe": return 0.62
+        case "zebra", "lion", "kangaroo": return 0.58
+        default: return 0.5
+        }
+    }
+
+    /// Where an animal's body actually is: its position pushed away from intact fences on its tile's sides,
+    /// so big bodies don't poke through. Drawing, dung and clicks all use this.
+    func bodyPosition(of a: Animal) -> Vec2 {
+        if a.state == .escaped { return a.pos }
+        let m = Self.fenceClearance(a.speciesId, baby: a.isBaby)
+        guard m > 0.5 else { return a.pos }
+        let p = a.pos, t = p.tile
+        var fx = p.x - Double(t.x), fy = p.y - Double(t.y)
+        func fenced(_ e: EdgeKey) -> Bool { fences[e].map { !$0.isBroken } ?? false }
+        let w = fenced(EdgeKey(t.x, t.y, .west)), e = fenced(EdgeKey(t.x + 1, t.y, .west))
+        let n = fenced(EdgeKey(t.x, t.y, .north)), s = fenced(EdgeKey(t.x, t.y + 1, .north))
+        if w && !e { fx = max(fx, m) } else if e && !w { fx = min(fx, 1 - m) }
+        if n && !s { fy = max(fy, m) } else if s && !n { fy = min(fy, 1 - m) }
+        return Vec2(Double(t.x) + fx, Double(t.y) + fy)
+    }
+}

@@ -25,6 +25,8 @@ public enum ZooCommand {
     case paintTerrain(Terrain, [TilePos])
     case buildFence(FenceType, [EdgeKey])
     case removeFences([EdgeKey])
+    /// Make this fence edge its enclosure's keeper gate.
+    case setGate(EdgeKey)
     case placeObject(defId: String, at: TilePos, rotation: Int = 0)
     /// Removes the object, fence-less terrain stays. Refunds part of the cost.
     case bulldoze(TilePos)
@@ -91,6 +93,8 @@ public enum Tool: Hashable {
     case path
     case fence(FenceType)
     case removeFence
+    /// Move an enclosure's keeper gate to the clicked fence.
+    case gate
     case object(String)
     case animal(String)
     case staff(StaffRole)

@@ -141,6 +141,12 @@ final class ToolController {
         }
     }
 
+    /// The fence edge under the mouse, if there is one nearby.
+    func hoverEdge() -> EdgeKey? {
+        guard let c = cursor, let e = nearestEdge(c), world.fences[e] != nil else { return nil }
+        return e
+    }
+
     /// Straight line of edges from the drag start to the cursor, snapped to the dominant axis.
     func lineEdges() -> [EdgeKey] {
         guard let c = cursor else { return [] }
@@ -181,6 +187,8 @@ final class ToolController {
             let e = lineEdges()
             let existing = e.filter { world.fences[$0] != nil }
             return e.isEmpty ? nil : .removeFences(existing.isEmpty ? e : existing)
+        case .gate:
+            return hoverEdge().map { .setGate($0) }
         case .object(let id):
             return hoverTile.map { .placeObject(defId: id, at: $0, rotation: session.placementRotation) }
         case .animal(let id):
@@ -234,6 +242,12 @@ final class ToolController {
         case .removeFence:
             edges = lineEdges()
             edgeColor = (result?.success ?? false) ? Palette.invalid : Palette.rgb(0x9A8E80)
+        case .gate:
+            if let e = hoverEdge() {
+                edges = [e]
+                edgeColor = color
+                ghosts.append((.gate(world.fences[e]?.type ?? .wood, side: e.side), e.midpoint.screen, color))
+            }
         case .object(let id):
             if let h = hover { diamonds.append((h, color, nil)); ghosts.append((.object(id, rotation: session.placementRotation), h.center.screen, color)) }
         case .animal(let id):

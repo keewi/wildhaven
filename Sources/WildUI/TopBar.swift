@@ -135,6 +135,7 @@ struct ControlsBar: View {
             HStack(spacing: 2) {
                 panelButton(.finances, icon: .finances, help: "Finances (F)")
                 panelButton(.goals, icon: .goals, help: "Goals (G)")
+                panelButton(.staff, icon: .staff, help: "Staff (S)")
                 panelButton(.messages, symbol: "envelope.fill", help: "Messages (M)")
                 Button {
                     ui.toggle(.menu, session: session)

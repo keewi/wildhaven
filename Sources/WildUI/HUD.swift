@@ -84,7 +84,7 @@ public struct HUDView: View {
 
 @Observable
 final class HUDState {
-    enum Panel: Equatable { case finances, goals, messages, menu }
+    enum Panel: Equatable { case finances, goals, messages, staff, menu }
 
     var panel: Panel?
     var category: BuildCategory?
@@ -184,6 +184,7 @@ struct HUDRoot: View {
                         MessageTicker(env: env)
                         if ui.panel == .goals { GoalsPanel(env: env).transition(.opacity) }
                         if ui.panel == .messages { MessagesPanel(env: env).transition(.opacity) }
+                        if ui.panel == .staff { StaffPanel(env: env).transition(.opacity) }
                         if ui.panel == nil {
                             TutorialCard(env: env)
                             GoalsTracker(env: env)
@@ -307,6 +308,7 @@ enum HUDKeys {
         case "f": ui.toggle(.finances, session: session); return true
         case "g": ui.toggle(.goals, session: session); return true
         case "m": ui.toggle(.messages, session: session); return true
+        case "s": ui.toggle(.staff, session: session); return true
         case "h", "?", "/":
             ui.showControls = true
             ui.open(.menu, session: session)

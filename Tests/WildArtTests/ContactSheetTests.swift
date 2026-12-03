@@ -74,8 +74,11 @@ final class ContactSheetTests: XCTestCase {
         try renderSheet(animals, f, name: "sheet-animals.png", cols: 9, cellW: 76, cellH: 70, zoom: 2.5)
         let people = keys.filter { if case .person = $0 { return true } else { return false } }
         try renderSheet(people, f, name: "sheet-people.png", cols: 14, cellW: 30, cellH: 34, zoom: 4)
-        let objs = keys.filter {
-            switch $0 { case .object, .fence: return true; default: return false }
+        var objs = keys.filter {
+            switch $0 { case .object, .fence, .gate: return true; default: return false }
+        }
+        for id in ["hayRack", "meatTray", "fishBucket", "waterTrough"] where !objs.contains(.object(id)) {
+            objs.append(.object(id))
         }
         try renderSheet(objs, f, name: "sheet-objects.png", cols: 9, cellW: 76, cellH: 80, zoom: 2.5)
         let misc = keys.filter {
@@ -282,5 +285,64 @@ extension ContactSheetTests {
             .object("snackStand"), .object("oak"), .terrain(.grass, variant: 0),
         ]
         try renderSheet(keys, f, name: "sheet-hero.png", cols: 4, cellW: 66, cellH: 62, zoom: 6)
+    }
+}
+
+extension ContactSheetTests {
+    /// Review sheet for the latest art fixes: elephant legs, lionesses, eating poses, keeper gates.
+    func testRenderFixesSheet() throws {
+        let f = SpriteFactory.shared
+        var keys: [SpriteKey] = [
+            .animal(species: "elephant", pose: .stand, frame: 0, baby: false),
+            .animal(species: "elephant", pose: .walk, frame: 1, baby: false),
+            .animal(species: "lion", pose: .stand, frame: 0, baby: false),
+            .animal(species: "lion", pose: .stand, frame: 0, baby: false, female: true),
+            .animal(species: "lion", pose: .walk, frame: 1, baby: false, female: true),
+            .animal(species: "lion", pose: .sleep, frame: 0, baby: false, female: true),
+            .animal(species: "lion", pose: .stand, frame: 0, baby: true, female: true),
+        ]
+        for sp in ["elephant", "lion", "zebra", "giraffe", "penguin"] {
+            for baby in [false, true] { keys.append(.animal(species: sp, pose: .eat, frame: 0, baby: baby)) }
+        }
+        keys.append(.animal(species: "lion", pose: .eat, frame: 0, baby: false, female: true))
+        try renderSheet(keys, f, name: "sheet-fixes-animals.png", cols: 6, cellW: 64, cellH: 64, zoom: 5)
+        var gates: [SpriteKey] = []
+        for t in FenceType.allCases {
+            for s in EdgeSide.allCases {
+                gates.append(.fence(t, side: s, damaged: false))
+                gates.append(.gate(t, side: s))
+            }
+        }
+        try renderSheet(gates, f, name: "sheet-fixes-gates.png", cols: 4, cellW: 56, cellH: 50, zoom: 6)
+        let feeders: [SpriteKey] = ["hayRack", "meatTray", "fishBucket", "waterTrough"].map { .object($0) }
+        try renderSheet(feeders, f, name: "sheet-feeders.png", cols: 4, cellW: 56, cellH: 44, zoom: 6)
+    }
+
+    /// A small terrain patch with water next to land and water next to water, at high zoom, so tile seams show.
+    func testRenderWaterSeams() throws {
+        let f = SpriteFactory.shared
+        let n = 6
+        var terrain: [TilePos: Terrain] = [:]
+        for y in 0..<n { for x in 0..<n { terrain[TilePos(x, y)] = (x + y) % 5 == 0 ? .sand : .grass } }
+        for y in 1..<5 { for x in 1..<5 { terrain[TilePos(x, y)] = .water } }
+        terrain[TilePos(2, 2)] = .grass
+        let px: CGFloat = 6
+        let minX = Iso.toScreen(Vec2(0, Double(n))).x - 10, maxX = Iso.toScreen(Vec2(Double(n), 0)).x + 10
+        let minY = Iso.toScreen(Vec2(Double(n), Double(n))).y - 10, maxY = Iso.toScreen(Vec2(0, 0)).y + 10
+        let W = maxX - minX, H = maxY - minY
+        let ctx = CGContext(data: nil, width: Int(W * px), height: Int(H * px), bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.scaleBy(x: px, y: px)
+        drawBackground(ctx, CGRect(x: 0, y: 0, width: W, height: H))
+        ctx.translateBy(x: -minX, y: -minY)
+        ctx.interpolationQuality = .high
+        let tiles = terrain.keys.sorted { ($0.x + $0.y, $0.x) < ($1.x + $1.y, $1.x) }
+        for t in tiles {
+            let s = f.sprite(.terrain(terrain[t]!, variant: abs((t.x * 7 + t.y * 13) % 4)))
+            let p = Iso.toScreen(t.center)
+            ctx.draw(s.cgImage, in: CGRect(x: p.x - s.anchor.x * s.size.width, y: p.y - s.anchor.y * s.size.height,
+                                           width: s.size.width, height: s.size.height))
+        }
+        try save(ctx.makeImage()!, "sheet-fixes-water.png")
     }
 }

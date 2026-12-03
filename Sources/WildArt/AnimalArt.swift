@@ -22,7 +22,7 @@ enum AnimalArt {
         case "lion": return Spec(size: CGSize(width: 44, height: 32), origin: P(21, 6), contact: (0, 12))
         case "zebra": return Spec(size: CGSize(width: 42, height: 38), origin: P(20, 6), contact: (0, 11))
         case "giraffe": return Spec(size: CGSize(width: 50, height: 58), origin: P(19, 6), contact: (1, 11))
-        case "penguin": return Spec(size: CGSize(width: 22, height: 22), origin: P(10, 5), contact: (0, 4))
+        case "penguin": return Spec(size: CGSize(width: 27, height: 22), origin: P(10, 5), contact: (0, 4))
         default: return Spec(size: CGSize(width: 40, height: 34), origin: P(20, 6), contact: (0, 10))
         }
     }
@@ -57,7 +57,7 @@ enum AnimalArt {
             let g = Gait(pose: pose, frame: f, species: species)
             switch species {
             case "elephant": Elephant.draw(c, g, baby: baby)
-            case "lion": Lion.draw(c, g, baby: baby)
+            case "lion": Lion.draw(c, g, baby: baby, female: female)
             case "zebra": Zebra.draw(c, g, baby: baby)
             case "giraffe": Giraffe.draw(c, g, baby: baby)
             case "penguin": Penguin.draw(c, g, baby: baby)
@@ -176,6 +176,49 @@ enum AnimalArt {
             c.ctx.translateBy(x: -p.x, y: -p.y)
             body()
         }
+    }
+
+    /// Moves the drawing so that `from` lands on `to`, rotated/scaled around that point (used to lower
+    /// heads for the eating pose while keeping each species' head drawing in its usual coordinates).
+    static func place(_ c: Canvas, from: CGPoint, to: CGPoint, rotate: CGFloat = 0, scale: CGFloat = 1, _ body: () -> Void) {
+        c.group {
+            c.ctx.translateBy(x: to.x, y: to.y)
+            c.ctx.rotate(by: rotate)
+            c.ctx.scaleBy(x: scale, y: scale)
+            c.ctx.translateBy(x: -from.x, y: -from.y)
+            body()
+        }
+    }
+
+    /// Point and unit normal (pointing to the curve's left, i.e. the top/back for a neck running right-down)
+    /// at parameter `t` along a sampled curve.
+    static func frame(_ pts: [CGPoint], _ t: CGFloat) -> (p: CGPoint, n: CGPoint) {
+        let s = Shape.sampleCurve(pts, 16)
+        let i = min(s.count - 2, max(0, Int(t * CGFloat(s.count - 1))))
+        let d = s[i + 1] - s[i]
+        let l = max(hypot(d.x, d.y), 0.001)
+        return (s[i], P(-d.y / l, d.x / l))
+    }
+
+    /// Soft bands across a tube (zebra stripes on a lowered neck).
+    static func bands(_ c: Canvas, _ path: CGPath, _ pts: [CGPoint], at ts: [CGFloat], width: CGFloat, color: RGBA) {
+        c.clipped(path) {
+            for t in ts {
+                let f = frame(pts, t)
+                c.blurStroke(Shape.curve([f.p - f.n * 5, f.p + f.n * 0.4 + P(f.n.y, -f.n.x) * 0.5, f.p + f.n * 5]), color, width: width, blur: 0.18)
+            }
+        }
+    }
+
+    /// A strip along the back edge of a tube (manes) from `from`..`to` along the curve.
+    static func backStrip(_ c: Canvas, _ pts: [CGPoint], from t0: CGFloat, to t1: CGFloat, w0: CGFloat, w1: CGFloat,
+                          thick: CGFloat, pal: Pal) {
+        let line = stride(from: t0, through: t1, by: (t1 - t0) / 6).map { t -> CGPoint in
+            let f = frame(pts, t)
+            let w = w0 + (w1 - w0) * t
+            return f.p + f.n * (w * 0.5 - thick * 0.25)
+        }
+        c.shade(Shape.tube(line, thick, thick * 0.75), pal, highlight: 0.3, shadow: 0.2)
     }
 
     static func blush(_ c: Canvas, _ p: CGPoint, _ r: CGFloat) {

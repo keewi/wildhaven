@@ -32,22 +32,29 @@ enum FenceArt {
         }
     }
 
-    /// Keeper gate: placeholder until the art team paints a proper one.
-    static func gate(_ type: FenceType, side: EdgeSide) -> SpriteImage {
-        make(type, side: side, damaged: false)
+    /// Where the keeper door sits along the run (between two sturdier gate posts).
+    static let gateSpan: (t0: CGFloat, t1: CGFloat) = (0.3, 0.7)
+
+    static func fenceHeight(_ type: FenceType) -> CGFloat {
+        switch type {
+        case .wood: return 12
+        case .chainLink: return 13
+        case .stone: return 9
+        case .glass: return 12
+        }
     }
 
-    static func make(_ type: FenceType, side: EdgeSide, damaged: Bool) -> SpriteImage {
+    /// Keeper gate: the same fence segment (same size, anchor and cast shadow) with a door in the middle:
+    /// two sturdier posts, a door panel with a diagonal brace, hinges and a small latch, in the fence's own materials.
+    static func gate(_ type: FenceType, side: EdgeSide) -> SpriteImage {
+        make(type, side: side, damaged: false, gate: true)
+    }
+
+    static func make(_ type: FenceType, side: EdgeSide, damaged: Bool, gate: Bool = false) -> SpriteImage {
         let r = run(side)
         // North faces look away from the sun; west faces catch more of it.
         let faceLight: CGFloat = side == .west ? 0.08 : -0.06
-        let height: CGFloat
-        switch type {
-        case .wood: height = 12
-        case .chainLink: height = 13
-        case .stone: height = 9
-        case .glass: height = 12
-        }
+        let height = fenceHeight(type)
         let shadowOpacity: CGFloat = (type == .glass) ? 0.14 : (type == .chainLink ? 0.18 : 0.26)
         return Bake.scenery(size: size, origin: origin, soften: 0.45, shadow: { c in
             let s = P(-5.5, -3.6) * (height / 12)
@@ -56,12 +63,186 @@ enum FenceArt {
             // contact darkening right along the base
             c.blurStroke(Shape.curve([r.base(0), r.base(1)]), hex(0x2A2016, 0.18), width: 1.6, blur: 0.7)
         }) { c in
-            switch type {
-            case .wood: wood(c, r, damaged, faceLight)
-            case .chainLink: chainLink(c, r, damaged, faceLight)
-            case .stone: stone(c, r, damaged, faceLight, side)
-            case .glass: glass(c, r, damaged, faceLight)
+            func plain() {
+                switch type {
+                case .wood: wood(c, r, damaged, faceLight)
+                case .chainLink: chainLink(c, r, damaged, faceLight)
+                case .stone: stone(c, r, damaged, faceLight, side)
+                case .glass: glass(c, r, damaged, faceLight)
+                }
             }
+            guard gate else { plain(); return }
+            // The plain fence with the doorway cut out (a vertical strip in screen space)...
+            let x0 = r.base(gateSpan.t0).x, x1 = r.base(gateSpan.t1).x
+            let lo = min(x0, x1), hi = max(x0, x1)
+            let keep = CGMutablePath()
+            keep.addRect(CGRect(x: -100, y: -100, width: lo + 100, height: 200))
+            keep.addRect(CGRect(x: hi, y: -100, width: 100, height: 200))
+            c.clipped(keep) { plain() }
+            // ...and the door with its posts painted in.
+            gateDoor(c, r, type, faceLight, side)
+        }
+    }
+
+    // MARK: Keeper gate
+
+    static func gateDoor(_ c: Canvas, _ r: Run, _ type: FenceType, _ fl: CGFloat, _ side: EdgeSide) {
+        let h = fenceHeight(type)
+        let (g0, g1) = gateSpan
+        // hinge on the far post, latch on the near one
+        let hingeT = r.farToNear ? g0 : g1, latchT = r.farToNear ? g1 : g0
+        let inset: CGFloat = 0.035
+        let dh = hingeT + (latchT > hingeT ? inset : -inset)
+        let dl = latchT + (latchT > hingeT ? -inset : inset)
+        let iron = Pal(0x6A6E72, 0x3E4246, 0x24272A)
+
+        var wood = Pal(0xB8936A, 0x8E6A4A, 0x5E4430).lighter(0.1 + max(fl, 0))
+        if fl < 0 { wood = wood.darker(-fl) }
+        var metal = Pal(0xD9DEE2, 0x9AA3AA, 0x68727A).lighter(max(fl, 0))
+        if fl < 0 { metal = metal.darker(-fl * 0.6) }
+        let frame = Pal(0x9FB4BC, 0x5E7680, 0x3C4F58)
+
+        // door geometry
+        let bottom: CGFloat = type == .stone ? 0.8 : 1.0
+        let top: CGFloat
+        switch type {
+        case .wood: top = h - 1.6
+        case .chainLink: top = h - 1.0
+        case .stone: top = h + 1.2   // a wooden door a little taller than the wall
+        case .glass: top = h - 0.8
+        }
+        let panel = Shape.poly([r.at(dh, bottom), r.at(dl, bottom), r.at(dl, top), r.at(dh, top)])
+
+        func brace(_ pal: Pal, width: CGFloat) {
+            // Z-brace: bottom at the hinge side up to the top at the latch side
+            let a = r.at(dh, bottom + 1.0), b = r.at(dl, top - 1.0)
+            c.stroke(Shape.curve([a, b]), pal.dark, width + 0.35)
+            c.stroke(Shape.curve([a, b]), pal.mid, width)
+            c.stroke(Shape.curve([a + P(0, width * 0.3), b + P(0, width * 0.3)]), pal.light.alpha(0.7), width * 0.35)
+        }
+        func rail(_ y: CGFloat, _ pal: Pal, thick: CGFloat) {
+            let p = Shape.poly([r.at(dh, y), r.at(dl, y), r.at(dl, y + thick), r.at(dh, y + thick)])
+            c.shade(p, pal, highlight: 0.3, shadow: 0.3, lightDir: P(0.2, 1))
+            c.stroke(Shape.curve([r.at(dh, y + thick - 0.2), r.at(dl, y + thick - 0.2)]), pal.light.lighter(0.3).alpha(0.6), 0.35)
+        }
+        func hinges(_ ys: [CGFloat]) {
+            for y in ys {
+                let t2 = dh + (dl - dh) * 0.32
+                c.stroke(Shape.curve([r.at(dh, y), r.at(t2, y)]), iron.dark, 0.75)
+                c.stroke(Shape.curve([r.at(dh, y + 0.2), r.at(t2, y + 0.2)]), iron.light.alpha(0.6), 0.25)
+            }
+        }
+        func latch(_ y: CGFloat) {
+            let t = dl + (dh - dl) * 0.12
+            let p = r.at(t, y)
+            c.fill(Shape.roundRect(CGRect(x: p.x - 0.7, y: p.y - 0.55, width: 1.4, height: 1.1), 0.35), iron.dark)
+            c.fill(Shape.circle(p + P(0.15, 0.15), 0.3), hex(0xE9D9A6, 0.95))   // a little brass glint
+        }
+
+        // far gate post, door, near gate post (painter's order)
+        let farT = r.farToNear ? g0 : g1, nearT = r.farToNear ? g1 : g0
+        gatePost(c, r, farT, type, h, fl, wood, metal, frame)
+        switch type {
+        case .wood:
+            c.clipped(panel) {
+                c.shade(panel, wood, highlight: 0.3, shadow: 0.35, lightDir: P(0.3, 1))
+                // vertical boards
+                for k in 1..<5 {
+                    let t = dh + (dl - dh) * CGFloat(k) / 5
+                    c.stroke(Shape.curve([r.at(t, bottom), r.at(t, top)]), wood.dark.alpha(0.55), 0.3)
+                    c.stroke(Shape.curve([r.at(t, bottom) + P(0.25, 0), r.at(t, top) + P(0.25, 0)]), wood.light.alpha(0.35), 0.2)
+                }
+            }
+            rail(bottom + 0.6, wood.lighter(0.1), thick: 1.5)
+            rail(top - 2.0, wood.lighter(0.1), thick: 1.5)
+            brace(wood.lighter(0.12), width: 1.1)
+            hinges([bottom + 1.3, top - 1.3])
+            latch((bottom + top) / 2 + 0.6)
+        case .chainLink:
+            c.clipped(panel) {
+                c.fill(panel, metal.mid.alpha(0.2))
+                let n = 9
+                for i in -6...n + 6 {
+                    let t = dh + (dl - dh) * CGFloat(i) / CGFloat(n)
+                    let sp = (dl - dh) * 0.75
+                    c.stroke(Shape.curve([r.at(t, bottom), r.at(t + sp, top)]), metal.light.alpha(0.75), 0.3)
+                    c.stroke(Shape.curve([r.at(t, bottom), r.at(t - sp, top)]), metal.dark.alpha(0.55), 0.28)
+                }
+            }
+            // tubular frame
+            let fr = Shape.poly([r.at(dh, bottom), r.at(dl, bottom), r.at(dl, top), r.at(dh, top)])
+            c.stroke(fr, metal.dark, 1.0)
+            c.stroke(fr, metal.light.alpha(0.8), 0.4)
+            brace(metal, width: 0.75)
+            hinges([bottom + 1.2, top - 1.2])
+            latch((bottom + top) / 2 + 0.8)
+        case .stone:
+            c.clipped(panel) {
+                c.shade(panel, wood.darker(0.05), highlight: 0.3, shadow: 0.35, lightDir: P(0.3, 1))
+                for k in 1..<5 {
+                    let t = dh + (dl - dh) * CGFloat(k) / 5
+                    c.stroke(Shape.curve([r.at(t, bottom), r.at(t, top)]), wood.dark.alpha(0.55), 0.3)
+                }
+            }
+            // iron straps instead of wooden rails on the wall's door
+            for y in [bottom + 1.2, top - 1.8] {
+                c.stroke(Shape.curve([r.at(dh, y), r.at(dl, y)]), iron.mid, 0.8)
+                c.stroke(Shape.curve([r.at(dh, y + 0.25), r.at(dl, y + 0.25)]), iron.light.alpha(0.5), 0.25)
+            }
+            brace(wood.lighter(0.1), width: 1.0)
+            latch((bottom + top) / 2 + 0.4)
+        case .glass:
+            c.clipped(panel) {
+                c.linear([hex(0xBFE6EE, 0.4).mix(hex(0x7FB4C4), 0.3), hex(0xBFE6EE, 0.4), hex(0xE8F7FA, 0.55)],
+                         from: r.at(dh, 0), to: r.at(dl, h))
+                c.blurStroke(Shape.curve([r.at(dh + (dl - dh) * 0.2, bottom + 1), r.at(dh + (dl - dh) * 0.5, top - 1)]), hex(0xFFFFFF, 0.6), width: 0.9, blur: 0.3)
+            }
+            let fr = Shape.poly([r.at(dh, bottom), r.at(dl, bottom), r.at(dl, top), r.at(dh, top)])
+            c.stroke(fr, frame.dark, 1.1)
+            c.stroke(fr, frame.light.alpha(0.7), 0.35)
+            brace(frame, width: 0.7)
+            // push bar handle
+            let t = dl + (dh - dl) * 0.14
+            c.stroke(Shape.curve([r.at(t, (bottom + top) / 2 - 1.2), r.at(t, (bottom + top) / 2 + 1.6)]), iron.dark, 0.7)
+            c.fill(Shape.circle(r.at(t, (bottom + top) / 2 + 0.2) + P(0.15, 0.1), 0.25), hex(0xE9F4F6, 0.9))
+        }
+        // soft contact shade under the door's bottom edge
+        c.blurStroke(Shape.curve([r.at(dh, 0.3), r.at(dl, 0.3)]), hex(0x2A2016, 0.2), width: 0.8, blur: 0.4)
+        gatePost(c, r, nearT, type, h, fl, wood, metal, frame)
+    }
+
+    /// The sturdier post either side of the keeper door: taller, wider and capped, in the fence's material.
+    static func gatePost(_ c: Canvas, _ r: Run, _ t: CGFloat, _ type: FenceType, _ h: CGFloat, _ fl: CGFloat,
+                         _ wood: Pal, _ metal: Pal, _ frame: Pal) {
+        let base = r.base(t)
+        switch type {
+        case .wood:
+            let pal = Pal(0x94735A, 0x6B4E37, 0x5A412D).lighter(0.06 + max(fl, 0))
+            post(c, base, height: h + 2.4, width: 3.6, pal: pal, cap: pal.light.lighter(0.3))
+            // pointed cap
+            let top = base + P(0, h + 2.4)
+            c.shade(Shape.poly([top + P(-1.9, -0.2), top + P(1.9, -0.2), top + P(0, 1.6)]), pal.lighter(0.08), highlight: 0.4, shadow: 0.3)
+        case .chainLink:
+            post(c, base, height: h + 2.0, width: 2.5, pal: metal, cap: metal.light)
+            c.fill(Shape.ellipse(base + P(0, h + 2.1), 1.5, 0.75), metal.mid)
+            c.fill(Shape.ellipse(base + P(0.2, h + 2.25), 0.8, 0.35), metal.light)
+        case .stone:
+            // squared stone pillar with a capstone
+            let pal = Pal(0xD6CFC3, 0xACA497, 0x7E776C)
+            let w: CGFloat = 4.6, ph = h + 3.4
+            let pillar = Shape.roundRect(CGRect(x: base.x - w / 2, y: base.y - 0.6, width: w, height: ph), 0.7)
+            c.shade(pillar, pal, highlight: 0.35, shadow: 0.4, lightDir: P(1, 0.3))
+            c.clipped(pillar) {
+                for k in 0..<4 {
+                    let y = base.y + 1.6 + CGFloat(k) * 2.8
+                    c.stroke(Shape.curve([P(base.x - w / 2, y), P(base.x + w / 2, y)]), pal.dark.alpha(0.45), 0.3)
+                }
+            }
+            let cap = Shape.roundRect(CGRect(x: base.x - w / 2 - 0.7, y: base.y + ph - 1.2, width: w + 1.4, height: 1.8), 0.6)
+            c.shade(cap, Pal(pal.light.lighter(0.2), pal.light, pal.mid), highlight: 0.4, shadow: 0.25)
+        case .glass:
+            post(c, base, height: h + 1.8, width: 2.3, pal: frame, cap: frame.light)
+            c.fill(Shape.ellipse(base + P(0, h + 1.9), 1.3, 0.6), frame.mid)
         }
     }
 

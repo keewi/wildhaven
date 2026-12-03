@@ -20,57 +20,173 @@ public struct SpriteImage {
 }
 
 /// Produces every sprite in the game procedurally, in the Wildhaven art style (see docs/ART_DIRECTION.md).
-/// STUB: the Art team replaces the internals; the public API must stay the same.
+///
+/// Everything is painted with Core Graphics and finished with Core Image post-processing:
+/// scenery gets softened edges and a cast shadow; characters get a thin outline, a soft drop shadow
+/// and a warm rim light. Sprites are baked once and cached. Main thread only.
 public final class SpriteFactory {
     public static let shared = SpriteFactory()
     /// Sprites are baked at 3× so they stay crisp on Retina screens and when zoomed in.
     public static let bakeScale: CGFloat = 3
 
     private var cache: [SpriteKey: SpriteImage] = [:]
+    private var nsCache: [SpriteKey: NSImage] = [:]
 
     public init() {}
 
     public func sprite(_ key: SpriteKey) -> SpriteImage {
         if let s = cache[key] { return s }
-        let s = makePlaceholder(key)
+        let s = bake(key)
         cache[key] = s
         return s
     }
 
     /// Bake commonly used sprites ahead of time. `progress` is called with 0...1.
     public func preload(progress: ((Double) -> Void)? = nil) {
-        progress?(1)
+        let keys = SpriteFactory.commonKeys
+        progress?(0)
+        for (i, k) in keys.enumerated() {
+            _ = sprite(k)
+            if i % 4 == 3 || i == keys.count - 1 { progress?(Double(i + 1) / Double(keys.count)) }
+        }
     }
 
     /// Convenience for SwiftUI/AppKit palettes.
     public func nsImage(_ key: SpriteKey) -> NSImage {
+        if let n = nsCache[key] { return n }
         let s = sprite(key)
-        return NSImage(cgImage: s.cgImage, size: s.size)
+        let n = NSImage(cgImage: s.cgImage, size: s.size)
+        nsCache[key] = n
+        return n
     }
 
-    private func makePlaceholder(_ key: SpriteKey) -> SpriteImage {
-        let size: CGSize
-        let anchor: CGPoint
+    // MARK: - Key sets
+
+    /// Terrain, fences, objects, icons and the adult stand/walk frames.
+    static var commonKeys: [SpriteKey] {
+        var keys: [SpriteKey] = []
+        for t in Terrain.allCases { for v in 0..<4 { keys.append(.terrain(t, variant: v)) } }
+        for f in FenceType.allCases {
+            for s in EdgeSide.allCases { for d in [false, true] { keys.append(.fence(f, side: s, damaged: d)) } }
+        }
+        for o in ObjectCatalog.all { keys.append(.object(o.id)) }
+        for sp in SpeciesCatalog.all {
+            keys.append(.animal(species: sp.id, pose: .stand, frame: 0, baby: false))
+            for f in 0..<SpriteKey.walkFrames { keys.append(.animal(species: sp.id, pose: .walk, frame: f, baby: false)) }
+        }
+        for i in UIIcon.allCases { keys.append(.icon(i)) }
+        for l in LitterKind.allCases { keys.append(.litter(l)) }
+        return keys
+    }
+
+    /// Every sprite key the game can request.
+    public static var allKeys: [SpriteKey] {
+        var keys: [SpriteKey] = []
+        for t in Terrain.allCases { for v in 0..<4 { keys.append(.terrain(t, variant: v)) } }
+        for f in FenceType.allCases {
+            for s in EdgeSide.allCases { for d in [false, true] { keys.append(.fence(f, side: s, damaged: d)) } }
+        }
+        for o in ObjectCatalog.all { keys.append(.object(o.id)) }
+        for sp in SpeciesCatalog.all {
+            for baby in [false, true] {
+                for pose in AnimalPose.allCases {
+                    for f in 0..<SpriteKey.frameCount(pose) {
+                        keys.append(.animal(species: sp.id, pose: pose, frame: f, baby: baby))
+                    }
+                }
+            }
+        }
+        let kinds: [PersonKind] = (0..<8).map { .guest(look: $0) } + StaffRole.allCases.map { .staff($0) }
+        for k in kinds {
+            for pose in PersonPose.allCases {
+                for f in 0..<SpriteKey.frameCount(pose) { keys.append(.person(k, pose: pose, frame: f)) }
+            }
+        }
+        for l in LitterKind.allCases { keys.append(.litter(l)) }
+        for i in UIIcon.allCases { keys.append(.icon(i)) }
+        return keys
+    }
+
+    // MARK: - Baking
+
+    private func bake(_ key: SpriteKey) -> SpriteImage {
         switch key {
-        case .terrain: size = CGSize(width: 64, height: 32); anchor = CGPoint(x: 0.5, y: 0.5)
-        case .fence: size = CGSize(width: 34, height: 36); anchor = CGPoint(x: 0.5, y: 0.25)
-        case .icon: size = CGSize(width: 24, height: 24); anchor = CGPoint(x: 0.5, y: 0.5)
-        case .litter: size = CGSize(width: 8, height: 6); anchor = CGPoint(x: 0.5, y: 0.5)
-        default: size = CGSize(width: 32, height: 32); anchor = CGPoint(x: 0.5, y: 0.1)
+        case let .terrain(t, variant):
+            return TerrainArt.make(t, variant: variant)
+        case let .fence(type, side, damaged):
+            return FenceArt.make(type, side: side, damaged: damaged)
+        case let .object(id):
+            return ObjectArt.make(id)
+        case let .animal(species, pose, frame, baby):
+            return AnimalArt.make(species, pose: pose, frame: frame, baby: baby)
+        case let .person(kind, pose, frame):
+            return PersonArt.make(kind, pose: pose, frame: frame)
+        case let .litter(kind):
+            return IconArt.litter(kind)
+        case let .icon(icon):
+            return IconArt.make(icon)
         }
-        let s = SpriteFactory.bakeScale
-        let w = Int(size.width * s), h = Int(size.height * s)
-        let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        ctx.setFillColor(NSColor.systemPink.withAlphaComponent(0.6).cgColor)
-        if case .terrain = key {
-            ctx.move(to: CGPoint(x: w / 2, y: h)); ctx.addLine(to: CGPoint(x: w, y: h / 2))
-            ctx.addLine(to: CGPoint(x: w / 2, y: 0)); ctx.addLine(to: CGPoint(x: 0, y: h / 2)); ctx.closePath(); ctx.fillPath()
-        } else {
-            ctx.fillEllipse(in: CGRect(x: 0, y: 0, width: w, height: h))
-        }
-        let img = ctx.makeImage()!
+    }
+}
+
+// MARK: - Bake helpers shared by the art files
+
+enum Bake {
+    static func finish(_ img: CGImage, size: CGSize, anchor: CGPoint) -> SpriteImage {
         let tex = SKTexture(cgImage: img)
+        tex.filteringMode = .linear
         return SpriteImage(texture: tex, cgImage: img, size: size, anchor: anchor)
+    }
+
+    /// Scenery: paint `body`, soften it, and put a blurred cast shadow (painted by `shadow`) beneath.
+    static func scenery(size: CGSize, origin: CGPoint, soften: CGFloat = 0.6, grain: CGFloat = 0.11,
+                        shadow: ((Canvas) -> Void)? = nil, body: (Canvas) -> Void) -> SpriteImage {
+        let c = Canvas(size: size, origin: origin)
+        body(c)
+        if grain > 0 { c.grain(grain) }
+        var under: CGImage?
+        if let shadow {
+            let s = Canvas(size: size, origin: origin)
+            shadow(s)
+            under = s.image()
+        }
+        let img = PostFX.scenery(body: c.image(), under: under, scale: c.scale, soften: soften)
+        return finish(img, size: size, anchor: c.anchor)
+    }
+
+    /// Characters: paint `body`, then outline + drop shadow + rim light. `contact` paints the contact
+    /// shadow (beneath, no outline); `overlay` paints things on top without outline (water ripples).
+    static func character(size: CGSize, origin: CGPoint, grain: CGFloat = 0.09, rim: CGFloat = 0.65,
+                          shadowScale: CGFloat = 1, shadowOpacity: CGFloat = PostFX.dropShadowOpacity,
+                          outline: CGFloat = PostFX.outlineWidth,
+                          contact: ((Canvas) -> Void)? = nil, overlay: ((Canvas) -> Void)? = nil,
+                          body: (Canvas) -> Void) -> SpriteImage {
+        let c = Canvas(size: size, origin: origin)
+        body(c)
+        if grain > 0 { c.grain(grain) }
+        var under: CGImage?, over: CGImage?
+        if let contact {
+            let s = Canvas(size: size, origin: origin)
+            contact(s)
+            under = s.image()
+        }
+        if let overlay {
+            let s = Canvas(size: size, origin: origin)
+            overlay(s)
+            over = s.image()
+        }
+        let img = PostFX.character(body: c.image(), under: under, over: over, scale: c.scale, outline: outline,
+                                   shadowScale: shadowScale, shadowOpacity: shadowOpacity, rim: rim)
+        return finish(img, size: size, anchor: c.anchor)
+    }
+
+    /// Small dark blurred ellipse under feet.
+    static func contactShadow(_ c: Canvas, at p: CGPoint = .zero, rx: CGFloat, ry: CGFloat, opacity: CGFloat = 0.35) {
+        c.blurFill(Shape.ellipse(p, rx, ry), hex(0x1A1410, opacity), blur: max(0.6, ry * 0.6))
+    }
+
+    /// Scenery cast shadow: a blurred dark shape, already offset down-left by the caller.
+    static func castShadow(_ c: Canvas, _ path: CGPath, opacity: CGFloat = 0.28, blur: CGFloat = 1.6) {
+        c.blurFill(path, hex(0x2A2016, opacity), blur: blur)
     }
 }

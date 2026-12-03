@@ -307,7 +307,11 @@ private struct Palette: View {
                     ForEach(items) { item in
                         PaletteCard(item: item, wide: wide, active: env.session.tool == item.tool,
                                     affordable: item.cost <= env.world.finance.cash) {
-                            env.session.tool = env.session.tool == item.tool ? .select : item.tool
+                            let picking = env.session.tool != item.tool
+                            env.session.tool = picking ? item.tool : .select
+                            // Tuck the palette away once something is picked so it never covers the map;
+                            // the placement pill shows what's in hand, and the category button reopens it.
+                            if picking { withAnimation(.easeOut(duration: 0.15)) { env.ui.category = nil } }
                         }
                     }
                 }

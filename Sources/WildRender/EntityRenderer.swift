@@ -227,10 +227,37 @@ final class EntityRenderer {
         return s.path.isEmpty ? .stand : .walk
     }
 
+    /// How far (in tiles) a species' body reaches from its feet; bigger animals are drawn further from a fence
+    /// so their bodies don't poke through it.
+    static func fenceClearance(_ species: String, baby: Bool) -> Double {
+        if baby { return 0.5 }
+        switch species {
+        case "elephant": return 0.72
+        case "giraffe": return 0.62
+        case "zebra", "lion": return 0.58
+        default: return 0.5
+        }
+    }
+
+    /// Pushes a drawn position away from intact fences on its tile's sides.
+    static func insetFromFences(_ p: Vec2, clearance m: Double, _ world: GameWorld) -> Vec2 {
+        guard m > 0.5 else { return p }
+        let t = p.tile
+        var fx = p.x - Double(t.x), fy = p.y - Double(t.y)
+        func fenced(_ e: EdgeKey) -> Bool { world.fences[e].map { !$0.isBroken } ?? false }
+        let w = fenced(EdgeKey(t.x, t.y, .west)), e = fenced(EdgeKey(t.x + 1, t.y, .west))
+        let n = fenced(EdgeKey(t.x, t.y, .north)), s = fenced(EdgeKey(t.x, t.y + 1, .north))
+        if w && !e { fx = max(fx, m) } else if e && !w { fx = min(fx, 1 - m) }
+        if n && !s { fy = max(fy, m) } else if s && !n { fy = min(fy, 1 - m) }
+        return Vec2(Double(t.x) + fx, Double(t.y) + fy)
+    }
+
     private func syncAnimals(_ world: GameWorld) {
         for (id, a) in world.animals {
             let r = record(&animalNodes, id, a.pos)
             advance(r, a.pos)
+            let drawPos = a.state == .escaped ? a.pos
+                : Self.insetFromFences(a.pos, clearance: Self.fenceClearance(a.speciesId, baby: a.isBaby), world)
             let pose = Self.animalPose(a.state)
             let frame: Int
             switch pose {
@@ -238,7 +265,7 @@ final class EntityRenderer {
             case .swim: frame = Int(a.stateTime * 2.5) % SpriteKey.swimFrames
             default: frame = 0
             }
-            update(r, pos: a.pos, facing: a.facing,
+            update(r, pos: drawPos, facing: a.facing,
                    key: .animal(species: a.speciesId, pose: pose, frame: frame, baby: a.isBaby, female: a.sex == .female), bias: 0.2)
         }
         prune(&animalNodes)

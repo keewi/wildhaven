@@ -35,8 +35,9 @@ public struct HUDView: View {
 
     public var body: some View {
         // GameWorld isn't observable, so re-read it a few times a second.
-        TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-            HUDRoot(env: HUDEnv(world: engine.world, session: session, commands: commands, ui: ui, actions: actions))
+        TimelineView(.periodic(from: .now, by: 0.25)) { context in
+            HUDRoot(env: HUDEnv(world: engine.world, session: session, commands: commands, ui: ui, actions: actions,
+                                tick: context.date))
         }
         .fontDesign(.rounded)
         .onAppear { installKeyMonitor() }
@@ -137,6 +138,8 @@ struct HUDEnv {
     let commands: ZooCommandHandler
     let ui: HUDState
     let actions: HUDActions
+    /// Changes every refresh. GameWorld is a class, so without this SwiftUI sees "the same" env and skips redraws.
+    var tick: Date = .now
 
     /// Apply a command and surface failures as a toast.
     @discardableResult

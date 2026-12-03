@@ -33,9 +33,11 @@ keeps them happy, attracts guests and balances the budget.
 
 ## Animals
 - Needs (0...1, 1 = satisfied): hunger, thirst, energy, social, environment, fun, health.
-  - hunger falls ~0.5/day; eating at the enclosure feeding spot uses `Enclosure.food` (keepers refill to 1).
-  - thirst falls ~0.6/day; drinking requires a water tile in or next to the enclosure (else thirst slowly recovers
-    via keeper water troughs at 50% rate if food > 0).
+  - hunger falls ~0.3/day; animals eat standing beside their species' feeder (Care palette): hay rack for
+    elephants, zebras and giraffes, meat tray for lions, fish bucket for penguins. Eating uses `Enclosure.food`,
+    the stock in that enclosure's feeders; keepers refill it to 1. No matching feeder = no food.
+  - thirst falls ~0.35/day; animals drink beside a water trough or at the edge of a pond. No water = no drinking.
+  - Adopting into an enclosure without the right feeder or water posts a tip pointing at the Care palette.
   - energy falls during the day; sleeping restores it.
   - social: in range [groupMin, groupMax] of same species in enclosure = 1; fewer/more lowers it.
   - environment = terrain match (1 - half the L1 distance between preferred shares and actual shares) × space factor
@@ -66,9 +68,12 @@ keeps them happy, attracts guests and balances the budget.
   "I'm hungry", "That was expensive".
 
 ## Staff
-- Keeper ($1,200/mo): feed enclosures with food < 0.4 (walk to an enclosure tile, work 3s, set food = 1), clean dung
+- Fences block staff except at each enclosure's keeper gate (one fence edge chosen by WildSim, drawn as a gate,
+  preferring a side or back fence next to a path). Animals and guests can't use gates.
+- Keeper ($3,000/mo): refill feeders when food < 0.4 (walk in through the gate to a tile beside a feeder, work 3s,
+  set food = 1; enclosures with no feeder are skipped), clean dung
   (walk to it, 1.5s, remove), recapture escaped animals. Respect `assignedEnclosures` if set.
-- Maintenance ($900/mo): repair fences with health < 0.6 (walk to adjacent tile, 3s, health = 1), empty trash cans
+- Maintenance ($2,250/mo): repair fences with health < 0.6 (walk to adjacent tile, 3s, health = 1), empty trash cans
   (dirtiness > 0.5), clean restrooms, pick up litter on paths.
 - Staff walk anywhere on land (they use gates), choose the nearest highest-priority task, and wander near paths when idle.
 

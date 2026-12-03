@@ -59,7 +59,7 @@ final class GuestBrain {
 /// Guest arrival, needs, goals, movement, spending, litter and thoughts.
 public final class GuestSystem: GameSystem {
     // MARK: Tuning
-    static let walkSpeed = 1.4                 // tiles per game-second
+    static let walkSpeed = 0.8                 // tiles per game-second: an unhurried stroll
     static let hurryFactor = 1.7
     static let maxStayDays = 14.0
     static let removeDelay = 2.0               // seconds a `.gone` guest stays in `world.guests`

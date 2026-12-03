@@ -110,9 +110,9 @@ final class WildPeopleTests: XCTestCase {
     }
 
     func testArrivalFormula() {
-        XCTAssertEqual(GuestSystem.arrivalsPerDay(rating: 60, speciesCount: 0, admission: 15), 4.8, accuracy: 1e-9)
-        XCTAssertEqual(GuestSystem.arrivalsPerDay(rating: 60, speciesCount: 20, admission: 15), 36, accuracy: 1e-9)
-        XCTAssertEqual(GuestSystem.arrivalsPerDay(rating: 60, speciesCount: 0, admission: 60), 4.8 * 0.3, accuracy: 1e-9)
+        XCTAssertEqual(GuestSystem.arrivalsPerDay(rating: 60, speciesCount: 0, admission: 15), 3.6, accuracy: 1e-9)
+        XCTAssertEqual(GuestSystem.arrivalsPerDay(rating: 60, speciesCount: 20, admission: 15), 27, accuracy: 1e-9)
+        XCTAssertEqual(GuestSystem.arrivalsPerDay(rating: 60, speciesCount: 0, admission: 60), 3.6 * 0.3, accuracy: 1e-9)
         XCTAssertEqual(GuestSystem.maxGuests(rating: 50), 300)
     }
 
@@ -121,9 +121,9 @@ final class WildPeopleTests: XCTestCase {
         let w = zoo.world
         let startCash = w.finance.cash
         run(w, [GuestSystem(seed: 1)], seconds: 2 * GuestSystem.guestSecondsPerDay)
-        // 24 × (0.4 + 0.6) × (0.2 + 0.15) = 8.4 per guest day (12 real seconds) → ~17 in two.
-        XCTAssertGreaterThan(w.totalVisitors, 10)
-        XCTAssertLessThan(w.totalVisitors, 25)
+        // 18 × (0.4 + 0.6) × (0.2 + 0.15) = 6.3 per guest day (12 real seconds) → ~13 in two.
+        XCTAssertGreaterThan(w.totalVisitors, 6)
+        XCTAssertLessThan(w.totalVisitors, 20)
         XCTAssertEqual(w.finance.thisMonth[.admissions] ?? 0, Double(w.totalVisitors) * 15, accuracy: 1e-6)
         XCTAssertGreaterThanOrEqual(w.finance.cash, startCash + Double(w.totalVisitors) * 15)
         for g in w.guests.values {

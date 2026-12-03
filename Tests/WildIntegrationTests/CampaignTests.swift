@@ -32,6 +32,22 @@ final class CampaignTests: XCTestCase {
         XCTAssertEqual(w.progress.medal, .bronze)
     }
 
+    /// Between days, plain goals (main and bonus) tick off at once; held goals only count on the daily check.
+    func testQuickCheckBetweenDays() {
+        let w = world([ScenarioGoal(.totalVisitors, 10), ScenarioGoal(.cash, 1, hold: 2)],
+                      bonus: [ScenarioGoal(.totalVisitors, 20)])
+        w.totalVisitors = 25
+        w.clock.day = 1.4
+        GoalsSystem.check(w, newDay: false)
+        XCTAssertNotNil(w.progress.done[0])
+        XCTAssertNotNil(w.progress.bonusDone[0])
+        XCTAssertNil(w.progress.held[1], "held goals wait for the daily check")
+        XCTAssertFalse(w.goalsMet)
+        day(w, 2); day(w, 3)
+        XCTAssertTrue(w.goalsMet)
+        XCTAssertEqual(w.progress.medal, .silver)
+    }
+
     func testHeldGoalRestartsWhenItSlips() {
         let w = world([ScenarioGoal(.totalVisitors, 10, hold: 3)])
         w.totalVisitors = 10

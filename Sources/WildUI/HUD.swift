@@ -91,6 +91,8 @@ final class HUDState {
     var visibleToastId: Int?
     var speedBeforePause: GameSpeed = .normal
     var bannerDismissed = false
+    /// The goal-complete card on screen, if any.
+    var celebration: Celebration?
     /// The player has tried a faster speed (ticks off the last tutorial step).
     var tutorialSpedUp = false
     /// The pause menu shows the controls list instead of its buttons.
@@ -182,7 +184,10 @@ struct HUDRoot: View {
                         MessageTicker(env: env)
                         if ui.panel == .goals { GoalsPanel(env: env).transition(.opacity) }
                         if ui.panel == .messages { MessagesPanel(env: env).transition(.opacity) }
-                        if ui.panel == nil { TutorialCard(env: env) }
+                        if ui.panel == nil {
+                            TutorialCard(env: env)
+                            GoalsTracker(env: env)
+                        }
                     }
                     Spacer(minLength: 0)
                     VStack(alignment: .trailing, spacing: 10) {
@@ -206,6 +211,9 @@ struct HUDRoot: View {
 
             VStack(spacing: 10) {
                 Color.clear.frame(height: 64)
+                if let c = ui.celebration {
+                    CelebrationCard(c: c).id(c.id).transition(.move(edge: .top).combined(with: .opacity))
+                }
                 if let id = ui.visibleToastId, id == env.session.toastId, let text = env.session.toast {
                     ToastView(text: text).id(id).transition(.move(edge: .top).combined(with: .opacity))
                 }
@@ -229,6 +237,17 @@ struct HUDRoot: View {
         .animation(.easeOut(duration: 0.16), value: ui.panel)
         .animation(.easeOut(duration: 0.16), value: ui.category)
         .animation(.easeOut(duration: 0.2), value: ui.visibleToastId)
+        .animation(.spring(duration: 0.35), value: ui.celebration)
+        .onChange(of: GoalTally(env.world)) { old, new in
+            // A better medal after the win brings the banner back to show it.
+            if env.world.goalsMet, new.medal > old.medal, old.scenarioId == new.scenarioId { ui.bannerDismissed = false }
+            if let c = Celebration.make(from: old, to: new, world: env.world) { ui.celebration = c }
+        }
+        .task(id: ui.celebration?.id) {
+            guard ui.celebration != nil else { return }
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { ui.celebration = nil }
+        }
     }
 }
 

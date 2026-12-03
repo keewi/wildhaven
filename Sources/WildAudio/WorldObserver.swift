@@ -61,7 +61,8 @@ public final class WorldObserver {
         if t.contains("had a baby") { return .babyBorn }
         if t.contains("has escaped") || t.contains("broke through") { return .escapeAlert }
         if t.contains("has arrived") { return .animalAdopted }
-        if t.hasPrefix("Congratulations") { return .goalComplete }
+        if t.hasPrefix("Congratulations") || t.hasPrefix("Goal complete") || t.hasPrefix("Bonus goal complete")
+            || t.contains("medal is now") { return .goalComplete }
         return .message(m.kind)
     }
 

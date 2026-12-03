@@ -141,11 +141,19 @@ private struct AnimalInfo: View {
     let env: HUDEnv
     let animal: Animal
     @State private var confirmSell = false
+    @State private var tab = 0
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HappinessHeadline(value: animal.happiness)
+            HUDTabs(tabs: ["Status", "Likes"], selection: $tab)
+            if tab == 0 { status } else { AnimalLikes(env: env, animal: animal) }
+        }
+    }
+
+    @ViewBuilder private var status: some View {
         let a = animal
         VStack(alignment: .leading, spacing: 9) {
-            HappinessHeadline(value: a.happiness)
             VStack(spacing: 3) {
                 FactRow(label: "Age", value: Fmt.age(days: a.ageDays))
                 FactRow(label: "Doing", value: a.state.displayName, valueColor: a.state == .escaped ? Theme.clay : Theme.ink)

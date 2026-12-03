@@ -178,14 +178,22 @@ final class RatingSystem: GameSystem {
 /// Checks scenario goals once per game day.
 final class GoalsSystem: GameSystem {
     private var lastCheckedDay = -1
+    private var lastQuickCheck = -1.0
     /// Consecutive months ending with negative cash that fail a scenario.
     static let debtMonthsToFail = 3
+    /// How often (in game days) plain goals are checked between the daily checks, so they tick off promptly.
+    static let quickCheckDays = 0.02
 
     func update(world: GameWorld, ctx: TickContext) {
         let today = Int(world.clock.day)
-        guard today != lastCheckedDay else { return }
-        lastCheckedDay = today
-        Self.check(world)
+        if today != lastCheckedDay {
+            lastCheckedDay = today
+            lastQuickCheck = world.clock.day
+            Self.check(world)
+        } else if world.clock.day - lastQuickCheck >= Self.quickCheckDays {
+            lastQuickCheck = world.clock.day
+            Self.check(world, newDay: false)
+        }
     }
 
     static func value(_ kind: ScenarioGoal.Kind, in w: GameWorld) -> Double { w.goalValue(kind) }
@@ -202,7 +210,9 @@ final class GoalsSystem: GameSystem {
         return n
     }
 
-    static func check(_ w: GameWorld) {
+    /// `newDay` is false for the quick checks between days: plain goals can complete, while goals that must
+    /// hold for N days only count (or restart) once a day, and debt and the deadline wait for the daily check.
+    static func check(_ w: GameWorld, newDay: Bool = true) {
         let s = w.scenario
         guard !s.goals.isEmpty, !w.scenarioFailed else { return }
         // Nothing counts on opening day, while the starting rating and numbers settle.
@@ -213,7 +223,7 @@ final class GoalsSystem: GameSystem {
         if !deadlinePassed {
             for (i, g) in s.bonus.enumerated() where w.progress.bonusDone[i] == nil {
                 var held = w.progress.bonusHeld[i]
-                let complete = advance(g, held: &held, in: w)
+                let complete = advance(g, held: &held, newDay: newDay, in: w)
                 w.progress.bonusHeld[i] = held
                 if complete {
                     w.progress.bonusDone[i] = w.clock.day
@@ -229,7 +239,7 @@ final class GoalsSystem: GameSystem {
 
         for (i, g) in s.goals.enumerated() where w.progress.done[i] == nil {
             var held = w.progress.held[i]
-            let complete = advance(g, held: &held, in: w)
+            let complete = advance(g, held: &held, newDay: newDay, in: w)
             w.progress.held[i] = held
             if complete {
                 w.progress.done[i] = w.clock.day
@@ -253,6 +263,7 @@ final class GoalsSystem: GameSystem {
             w.post(text, kind: .good)
             return
         }
+        guard newDay else { return }
         let debt = debtMonths(w)
         if debt > 0 && debt < debtMonthsToFail {
             let left = debtMonthsToFail - debt
@@ -272,12 +283,13 @@ final class GoalsSystem: GameSystem {
 
     /// One daily step for a goal. Goals that must hold count up while met and restart when they slip.
     /// Returns true when the goal is complete.
-    static func advance(_ g: ScenarioGoal, held: inout Double?, in w: GameWorld) -> Bool {
+    static func advance(_ g: ScenarioGoal, held: inout Double?, newDay: Bool = true, in w: GameWorld) -> Bool {
+        let need = g.holdDays ?? 0
+        if need > 0 && !newDay { return false }
         guard isMet(g, in: w) else {
             if (held ?? 0) > 0 { held = 0 }
             return false
         }
-        let need = g.holdDays ?? 0
         guard need > 0 else { return true }
         held = (held ?? 0) + 1
         return (held ?? 0) >= need

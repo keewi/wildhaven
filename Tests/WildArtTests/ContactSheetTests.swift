@@ -51,7 +51,8 @@ final class ContactSheetTests: XCTestCase {
         case let .terrain(t, v): return "\(t.rawValue) \(v)"
         case let .fence(t, s, d): return "\(t.rawValue) \(s.rawValue)\(d ? " dmg" : "")"
         case let .object(id): return id
-        case let .animal(sp, pose, f, baby): return "\(sp)\(baby ? " baby" : "") \(pose.rawValue)\(SpriteKey.frameCount(pose) > 1 ? " \(f)" : "")"
+        case let .gate(t, s): return "\(t.rawValue) \(s.rawValue) gate"
+        case let .animal(sp, pose, f, baby, female): return "\(sp)\(baby ? " baby" : "")\(female ? " female" : "") \(pose.rawValue)\(SpriteKey.frameCount(pose) > 1 ? " \(f)" : "")"
         case let .person(k, pose, f):
             let n: String
             switch k {

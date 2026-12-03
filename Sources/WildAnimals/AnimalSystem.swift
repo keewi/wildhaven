@@ -223,8 +223,8 @@ public final class AnimalSystem: GameSystem {
         let dt = ctx.dtDays
         let info = a.state == .escaped ? nil : region(b)
 
-        a.hunger -= 0.5 * dt
-        a.thirst -= 0.6 * dt
+        a.hunger -= 0.3 * dt
+        a.thirst -= 0.35 * dt
         if a.state == .sleeping {
             a.energy += 2.0 * dt
         } else {
@@ -273,8 +273,8 @@ public final class AnimalSystem: GameSystem {
 
         if a.hunger < 0.08 || a.thirst < 0.08 {
             a.health -= 0.12 * dt
-        } else if (info?.dirtiness ?? 0) > 0.8 {
-            a.health -= 0.04 * dt
+        } else if (info?.dirtiness ?? 0) > 0.9 {
+            a.health -= 0.03 * dt
         } else if a.hunger > 0.3 && a.thirst > 0.3 {
             a.health += 0.1 * dt
         }
@@ -584,7 +584,7 @@ public final class AnimalSystem: GameSystem {
     private func dropDung(_ a: Animal, _ b: AnimalBrain, _ world: GameWorld, _ ctx: TickContext) {
         b.dungIn -= ctx.dtDays
         guard b.dungIn <= 0 else { return }
-        b.dungIn = Double.random(in: 0.4...0.6, using: &rng) * (a.isBaby ? 2 : 1)
+        b.dungIn = Double.random(in: 0.9...1.3, using: &rng) * (a.isBaby ? 2 : 1)
         if world.terrain(at: a.pos.tile) == .water { return }
         let id = world.makeId()
         let jitter = Vec2(Double.random(in: -0.2...0.2, using: &rng), Double.random(in: -0.2...0.2, using: &rng))

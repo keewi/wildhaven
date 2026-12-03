@@ -41,7 +41,7 @@ final class EnclosureInfo {
     }
 
     /// 0 = spotless, 1 = filthy, based on dung per tile.
-    var dirtiness: Double { min(1, Double(dungCount) / (2 + Double(tiles.count) / 12)) }
+    var dirtiness: Double { min(1, Double(dungCount) / (4 + Double(tiles.count) / 8)) }
 
     static func analyze(_ enc: Enclosure, world: GameWorld) -> EnclosureInfo {
         let list = enc.tiles.sorted { ($0.y, $0.x) < ($1.y, $1.x) }

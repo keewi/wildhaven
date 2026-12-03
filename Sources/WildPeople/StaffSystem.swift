@@ -371,7 +371,14 @@ public final class StaffSystem: GameSystem {
     private func complete(_ task: StaffTask, _ world: GameWorld) {
         switch task {
         case .feed(let eid): world.enclosures[eid]?.food = 1
-        case .cleanDung(let lid), .pickUpLitter(let lid): world.litter[lid] = nil
+        case .cleanDung(let lid), .pickUpLitter(let lid):
+            // Scoop up everything of the same kind within reach, not just the one target.
+            if let target = world.litter[lid] {
+                for l in world.litter.values where l.kind == target.kind && l.pos.distance(to: target.pos) <= 1.6 {
+                    world.litter[l.id] = nil
+                }
+            }
+            world.litter[lid] = nil
         case .repairFence(let e): world.setFenceHealth(1, at: e)
         case .emptyTrash(let oid), .cleanRestroom(let oid): world.objects[oid]?.dirtiness = 0
         case .recapture, .wander: break

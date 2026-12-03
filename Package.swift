@@ -26,5 +26,7 @@ let package = Package(
         .testTarget(name: "WildSimTests", dependencies: ["WildCore", "WildSim"]),
         .testTarget(name: "WildAnimalsTests", dependencies: ["WildCore", "WildAnimals"]),
         .testTarget(name: "WildPeopleTests", dependencies: ["WildCore", "WildPeople"]),
+        .testTarget(name: "WildIntegrationTests",
+                    dependencies: ["WildCore", "WildSim", "WildAnimals", "WildPeople"]),
     ]
 )

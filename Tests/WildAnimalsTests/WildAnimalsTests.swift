@@ -228,8 +228,9 @@ final class WildAnimalsTests: XCTestCase {
         let sys = AnimalSystem(seed: 7)
         run(sys, world, days: 2) { _ in enc.food = 1 }
         let dung = world.litter.values.filter { $0.kind == .dung }
-        XCTAssertGreaterThanOrEqual(dung.count, 8)
-        XCTAssertLessThanOrEqual(dung.count, 16)
+        // About one dropping per animal per game day.
+        XCTAssertGreaterThanOrEqual(dung.count, 4)
+        XCTAssertLessThanOrEqual(dung.count, 8)
         XCTAssertTrue(dung.allSatisfy { tiles.contains($0.pos.tile) })
     }
 

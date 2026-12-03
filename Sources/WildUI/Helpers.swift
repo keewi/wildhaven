@@ -84,6 +84,8 @@ extension ObjectCategory {
         case .scenery: return "Scenery"
         case .shelter: return "Shelter"
         case .enrichment: return "Enrichment toy"
+        case .feeder: return "Feeder"
+        case .waterTrough: return "Water trough"
         case .foodStand: return "Food stand"
         case .drinkStand: return "Drink stand"
         case .giftShop: return "Gift shop"

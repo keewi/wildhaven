@@ -71,7 +71,7 @@ enum BuildCategory: String, CaseIterable, Identifiable {
         case .paths: return "Paths, benches and trash cans"
         case .fences: return "Fences: drag along tile edges"
         case .scenery: return "Trees, rocks and plants"
-        case .animalCare: return "Shelters and enrichment toys"
+        case .animalCare: return "Food, water, shelters and toys"
         case .guestBuildings: return "Food, drinks, gifts and restrooms"
         case .animals: return "Adopt animals into an enclosure"
         case .staff: return "Hire keepers and maintenance workers"
@@ -91,7 +91,7 @@ enum BuildCategory: String, CaseIterable, Identifiable {
             guard let c = ObjectCatalog.def(id)?.category else { return .scenery }
             switch c {
             case .scenery: return .scenery
-            case .shelter, .enrichment: return .animalCare
+            case .shelter, .enrichment, .feeder, .waterTrough: return .animalCare
             case .bench, .trashCan: return .paths
             default: return .guestBuildings
             }
@@ -137,7 +137,7 @@ struct PaletteItem: Identifiable {
         case .scenery:
             return objects(world) { $0 == .scenery }
         case .animalCare:
-            return objects(world) { $0 == .shelter || $0 == .enrichment }
+            return objects(world) { [.feeder, .waterTrough, .shelter, .enrichment].contains($0) }
         case .guestBuildings:
             return objects(world) { $0.isGuestBuilding }
         case .animals:
@@ -158,6 +158,12 @@ struct PaletteItem: Identifiable {
         ObjectCatalog.buildable.filter { filter($0.category) }.map { d in
             var detail: String? = nil
             if d.salePrice > 0 { detail = "Sells at \(Fmt.money(d.salePrice))" }
+            if d.category == .feeder {
+                let eaters = SpeciesCatalog.all.filter { $0.feederId == d.id }.map { $0.name.lowercased() + "s" }
+                detail = "Food for " + ListFormatter.localizedString(byJoining: eaters)
+            } else if d.category == .waterTrough {
+                detail = "Drinking water for any animal"
+            }
             if d.upkeepPerMonth > 0 {
                 let up = "\(Fmt.money(d.upkeepPerMonth))/mo upkeep"
                 detail = detail.map { "\($0) · \(up)" } ?? up

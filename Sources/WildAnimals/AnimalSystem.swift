@@ -95,7 +95,7 @@ public final class AnimalSystem: GameSystem {
             dropDung(a, b, world, ctx)
             if let baby = lifeCycle(a, sp, b, world, ctx) { born.append(baby) }
             if a.health <= 0 {
-                world.post("\(AnimalText.label(a, sp)) has died. Keep the food bowl full, water nearby and the enclosure clean.",
+                world.post("\(AnimalText.label(a, sp)) has died. Give it the right feeder, a water trough or pond, a keeper, and a clean enclosure.",
                            kind: .bad, subject: a.enclosureId.map { .enclosure($0) })
                 removed.append(id)
                 continue
@@ -167,8 +167,8 @@ public final class AnimalSystem: GameSystem {
                     for i in r.issues where !issues.contains(i) { issues.append(i) }
                 }
             }
-            if let c = counts[enc.id], !c.isEmpty, enc.food < 0.15 {
-                issues.append("The food bowl is nearly empty")
+            if let c = counts[enc.id], !c.isEmpty, enc.food < 0.15, !info.feeders.isEmpty {
+                issues.append("The feeders are nearly empty")
             }
             enc.issues = issues
         }
@@ -234,16 +234,11 @@ public final class AnimalSystem: GameSystem {
         if a.state == .eating, let enc = info?.enclosure, enc.food > 0 {
             let gain = 3.0 * dt
             a.hunger += gain
-            if info?.drinkTiles.isEmpty == true { a.thirst += 2.0 * dt } // keepers leave a water trough by the food
             let size = max(0.4, min(2.5, Double(sp.tilesPerAnimal) / 12))
             enc.food = max(0, enc.food - gain * 0.1 * size)
         }
         if a.state == .drinking {
-            if b.troughDrink {
-                if let enc = info?.enclosure, enc.food > 0 { a.thirst += 2.0 * dt }
-            } else {
-                a.thirst += 4.0 * dt
-            }
+            a.thirst += 4.0 * dt
         }
 
         a.fun -= 0.4 * dt
@@ -306,14 +301,12 @@ public final class AnimalSystem: GameSystem {
         b.timer -= ctx.dt
         switch a.state {
         case .eating:
-            let trough = info.drinkTiles.isEmpty
-            let full = a.hunger >= 0.98 && (!trough || a.thirst >= 0.9)
+            let full = a.hunger >= 0.98
             if full || info.enclosure.food <= 0 || b.timer <= 0 { finish(a, b) }
         case .drinking:
             if a.thirst >= 0.98 || b.timer <= 0 { finish(a, b) }
         case .sleeping:
-            let urgent = (a.hunger < 0.15 && info.enclosure.food > 0.02)
-                || (a.thirst < 0.15 && (!info.drinkTiles.isEmpty || info.enclosure.food > 0.02))
+            let urgent = (a.hunger < 0.15 && canEat(sp, info)) || (a.thirst < 0.15 && !info.drinkTiles.isEmpty)
             if urgent || (!isNight && a.energy >= 0.95) || (!isNight && b.timer <= 0 && a.energy > 0.6) {
                 finish(a, b)
             }
@@ -337,13 +330,13 @@ public final class AnimalSystem: GameSystem {
         if a.health < 0.25 && chance(0.5) {
             setState(a, .sick); b.timer = Double.random(in: 3...6, using: &rng); return
         }
-        let canEat = info.enclosure.food > 0.02
-        let canDrink = !info.drinkTiles.isEmpty || canEat
+        let canEat = canEat(sp, info)
+        let canDrink = !info.drinkTiles.isEmpty
         if a.thirst < 0.2 && canDrink { return go(.drink, a, sp, b, world, info) }
         if a.hunger < 0.2 && canEat { return go(.eat, a, sp, b, world, info) }
         if a.energy < 0.25 { return go(.sleep, a, sp, b, world, info) }
         if a.thirst < 0.4 && canDrink { return go(.drink, a, sp, b, world, info) }
-        if a.hunger < 0.45 && info.enclosure.food > 0.02 { return go(.eat, a, sp, b, world, info) }
+        if a.hunger < 0.45 && canEat { return go(.eat, a, sp, b, world, info) }
         if isNight && a.energy < 0.85 && chance(0.7) { return go(.sleep, a, sp, b, world, info) }
 
         let others = (groupCounts[info.id]?[sp.id] ?? 1) > 1
@@ -383,15 +376,12 @@ public final class AnimalSystem: GameSystem {
                 if t.manhattan(to: here) <= 10, t != here, canStand(t, sp, world) { target = t; break }
             }
         case .eat:
-            target = nearSpot(info.feedingSpot, sp, world, info)
+            let spots = info.eatTiles(sp)
+            target = chance(0.5) ? spots.min { $0.manhattan(to: here) < $1.manhattan(to: here) }
+                                 : spots.randomElement(using: &rng)
         case .drink:
-            if info.drinkTiles.isEmpty {
-                // No pond: the keepers' trough sits by the food, so eat and drink there.
-                return go(.eat, a, sp, b, world, info)
-            } else {
-                target = info.drinkTiles.min { $0.manhattan(to: here) < $1.manhattan(to: here) }
-                if chance(0.5), let r = info.drinkTiles.randomElement(using: &rng) { target = r }
-            }
+            target = info.drinkTiles.min { $0.manhattan(to: here) < $1.manhattan(to: here) }
+            if chance(0.5), let r = info.drinkTiles.randomElement(using: &rng) { target = r }
         case .sleep:
             if let s = info.shelterTiles.randomElement(using: &rng) {
                 target = nearSpot(s, sp, world, info)
@@ -437,7 +427,7 @@ public final class AnimalSystem: GameSystem {
         switch b.intent {
         case .eat:
             setState(a, .eating); b.timer = Double.random(in: 6...10, using: &rng)
-            faceToward(a, info.feedingSpot)
+            faceToward(a, a.pos.tile.neighbors4.first { info.feeders[sp.feederId]?.contains($0) == true })
         case .drink:
             setState(a, .drinking); b.timer = Double.random(in: 4...8, using: &rng)
             if !b.troughDrink {
@@ -724,6 +714,11 @@ public final class AnimalSystem: GameSystem {
         }
         if options.isEmpty { options = [spot] }
         return options.randomElement(using: &rng)
+    }
+
+    /// Food is out and this species has its own kind of feeder to eat from.
+    private func canEat(_ sp: SpeciesDef, _ info: EnclosureInfo) -> Bool {
+        info.enclosure.food > 0.02 && !info.eatTiles(sp).isEmpty
     }
 
     private func chance(_ p: Double) -> Bool { Double.random(in: 0..<1, using: &rng) < p }

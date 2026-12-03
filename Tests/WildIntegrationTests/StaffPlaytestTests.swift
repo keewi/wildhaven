@@ -23,6 +23,7 @@ final class StaffPlaytestTests: XCTestCase {
         XCTAssertTrue(world.gateEdges.contains(gate))
 
         let encTiles = enc.tiles.sorted { ($0.y, $0.x) < ($1.y, $1.x) }
+        furnish(zoo, world, enc)
         for i in 0..<4 { XCTAssertTrue(zoo.apply(.adoptAnimal(speciesId: "zebra", at: encTiles[i * 7 + 2])).success) }
         XCTAssertTrue(zoo.apply(.hireStaff(.keeper, at: nil)).success)
         XCTAssertTrue(zoo.apply(.hireStaff(.maintenance, at: nil)).success)
@@ -63,8 +64,18 @@ final class StaffPlaytestTests: XCTestCase {
 
         XCTAssertGreaterThan(crossings, 0, "keeper should go into the enclosure")
         XCTAssertEqual(badCrossings, [], "staff crossed a fence away from the gate")
-        XCTAssertGreaterThanOrEqual(feeds, 5, "keeper should feed regularly")
+        XCTAssertGreaterThanOrEqual(feeds, 3, "keeper should refill the hay rack regularly")
+        XCTAssertGreaterThan(minFood, 0.1, "the hay rack should never run dry")
         XCTAssertLessThan(maxDung, 15, "dung should not pile up")
         XCTAssertTrue(a.allSatisfy { $0.health > 0.5 })
+    }
+}
+
+/// Puts a hay rack and a water trough near the back of an enclosure, as a player would.
+func furnish(_ zoo: ZooController, _ world: GameWorld, _ enc: Enclosure, file: StaticString = #filePath, line: UInt = #line) {
+    let back = enc.tiles.sorted { ($0.y, $0.x) > ($1.y, $1.x) }
+    for (i, id) in ["hayRack", "waterTrough"].enumerated() {
+        let r = zoo.apply(.placeObject(defId: id, at: back[4 + i * 3]))
+        XCTAssertTrue(r.success, r.message ?? "", file: file, line: line)
     }
 }

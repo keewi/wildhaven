@@ -86,6 +86,8 @@ public enum ObjectCategory: String, Codable, Sendable, CaseIterable {
     case scenery      // trees, rocks, bushes: decorate enclosures and paths
     case shelter      // animal shelters/caves
     case enrichment   // animal toys
+    case feeder       // food put out for animals (keepers refill it)
+    case waterTrough  // drinking water for animals
     case foodStand
     case drinkStand
     case giftShop
@@ -148,6 +150,10 @@ public enum ObjectCatalog {
         ObjectDef(id: "shelter", name: "Animal shelter", category: .shelter, cost: 600, upkeepPerMonth: 25, appeal: 0.05),
         ObjectDef(id: "rockCave", name: "Rock cave", category: .shelter, cost: 800, upkeepPerMonth: 25, appeal: 0.1),
         ObjectDef(id: "logToy", name: "Log pile", category: .enrichment, cost: 250, appeal: 0.05),
+        ObjectDef(id: "hayRack", name: "Hay rack", category: .feeder, cost: 200, upkeepPerMonth: 10, appeal: 0.02),
+        ObjectDef(id: "meatTray", name: "Meat tray", category: .feeder, cost: 250, upkeepPerMonth: 10, appeal: 0.02),
+        ObjectDef(id: "fishBucket", name: "Fish bucket", category: .feeder, cost: 150, upkeepPerMonth: 10, appeal: 0.02),
+        ObjectDef(id: "waterTrough", name: "Water trough", category: .waterTrough, cost: 180, upkeepPerMonth: 10, appeal: 0.02),
         ObjectDef(id: "ballToy", name: "Big ball", category: .enrichment, cost: 300, appeal: 0.08),
         // Guest buildings
         ObjectDef(id: "snackStand", name: "Snack stand", category: .foodStand, cost: 1200, upkeepPerMonth: 300, salePrice: 4, appeal: 0.1),
@@ -343,4 +349,15 @@ public enum ScenarioCatalog {
     ]
 
     public static func def(_ id: String) -> ScenarioDef? { all.first { $0.id == id } }
+}
+
+public extension SpeciesDef {
+    /// The feeder this species eats from: grazers and browsers take hay, lions meat, penguins fish.
+    var feederId: String {
+        switch id {
+        case "lion": return "meatTray"
+        case "penguin": return "fishBucket"
+        default: return "hayRack"
+        }
+    }
 }

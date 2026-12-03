@@ -148,7 +148,7 @@ public final class StaffSystem: GameSystem {
             }
             guard minPriority <= 2 else { break }
             for e in world.enclosures.values where e.food < Self.feedThreshold && allowed(s, enclosureId: e.id) {
-                guard let p = nearestStandable(in: e.tiles, to: s.pos, world) else { continue }
+                guard let p = feederSpot(e, s.pos, world) else { continue }  // no feeder, nothing to refill
                 out.append(Candidate(task: .feed(enclosureId: e.id), priority: 2, point: p.center))
             }
             guard minPriority <= 1 else { break }
@@ -225,6 +225,15 @@ public final class StaffSystem: GameSystem {
         return best?.0
     }
 
+    /// Where a keeper stands to refill an enclosure's feeders: beside the feeder nearest to them.
+    private func feederSpot(_ e: Enclosure, _ from: Vec2, _ world: GameWorld) -> TilePos? {
+        var spots = Set<TilePos>()
+        for t in e.tiles where world.object(at: t)?.def?.category == .feeder {
+            for n in t.neighbors4 where e.tiles.contains(n) && walkable(n, world) { spots.insert(n) }
+        }
+        return nearestStandable(in: spots, to: from, world)
+    }
+
     private func nearestWalkable(_ tiles: [TilePos], to p: Vec2, _ world: GameWorld) -> TilePos? {
         tiles.filter { world.inBounds($0) && walkable($0, world) }
             .min { $0.center.distance(to: p) < $1.center.distance(to: p) }
@@ -235,7 +244,7 @@ public final class StaffSystem: GameSystem {
         switch task {
         case .feed(let eid):
             guard let e = world.enclosures[eid] else { return nil }
-            return nearestStandable(in: e.tiles, to: s.pos, world)
+            return feederSpot(e, s.pos, world)
         case .cleanDung(let lid), .pickUpLitter(let lid):
             guard let l = world.litter[lid] else { return nil }
             let t = l.pos.tile

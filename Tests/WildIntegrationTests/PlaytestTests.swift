@@ -27,6 +27,7 @@ final class PlaytestTests: XCTestCase {
         XCTAssertEqual(world.enclosures.count, 1, "starter kit should come with one closed enclosure")
         let enc = world.enclosures.values.first!
         let encTiles = enc.tiles.sorted { ($0.y, $0.x) < ($1.y, $1.x) }
+        furnish(zoo, world, enc)
 
         for i in 0..<3 {
             let r = zoo.apply(.adoptAnimal(speciesId: "zebra", at: encTiles[i * 5 + 3]))

@@ -34,8 +34,16 @@ final class WildAnimalsTests: XCTestCase {
         return tiles
     }
 
-    private func makeEnclosure(_ world: GameWorld, _ tiles: Set<TilePos>, name: String = "Pen") -> Enclosure {
-        Enclosure(id: world.makeId(), name: name, tiles: tiles)
+    /// A pen with every kind of feeder and a water trough along its far edge (animals are added at the near edge).
+    private func makeEnclosure(_ world: GameWorld, _ tiles: Set<TilePos>, name: String = "Pen",
+                               feeders: Bool = true) -> Enclosure {
+        if feeders, tiles.count >= 12 {
+            let far = tiles.filter { world.terrain(at: $0) != .water }.sorted { ($0.y, $0.x) > ($1.y, $1.x) }
+            for (i, id) in ["hayRack", "meatTray", "fishBucket", "waterTrough"].enumerated() where i * 2 < far.count {
+                world.addObject(PlacedObject(id: world.makeId(), defId: id, origin: far[i * 2]))
+            }
+        }
+        return Enclosure(id: world.makeId(), name: name, tiles: tiles)
     }
 
     @discardableResult
@@ -109,7 +117,7 @@ final class WildAnimalsTests: XCTestCase {
         run(sys, world, days: 1)
         let starving = zebras.map(\.hunger).reduce(0, +) / 3
         XCTAssertLessThan(starving, before - 0.25)  // hunger falls 0.3 per day
-        XCTAssertTrue(enc.issues.contains("The food bowl is nearly empty"))
+        XCTAssertTrue(enc.issues.contains("The feeders are nearly empty"))
 
         enc.food = 1
         run(sys, world, days: 1.5)

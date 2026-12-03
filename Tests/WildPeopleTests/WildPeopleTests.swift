@@ -40,6 +40,7 @@ final class PeopleTestZoo {
         enclosure = Enclosure(id: world.makeId(), name: "Zebra plains", tiles: tiles)
         enclosure.viewingTiles = (4...8).map { TilePos(10, $0) }
         enclosure.gate = EdgeKey(15, 6, .west)  // keepers come in from the east side
+        world.addObject(PlacedObject(id: world.makeId(), defId: "hayRack", origin: TilePos(13, 6)))
         world.setEnclosures([enclosure])
 
         if animals {

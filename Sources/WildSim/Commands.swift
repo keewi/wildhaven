@@ -50,6 +50,8 @@ extension ZooController {
             return t == .path ? "Guest buildings go beside a path, not on it" : nil
         case .scenery, .shelter, .enrichment:
             return t == .path ? "Scenery, shelters and toys can't go on a path" : nil
+        case .feeder, .waterTrough:
+            return t == .path ? "Feeders and troughs go inside an enclosure" : nil
         }
     }
 
@@ -152,6 +154,9 @@ extension ZooController {
         guard let t = world.terrain(at: p) else { return .fail("That's outside the zoo") }
         if world.object(at: p) != nil { return .fail("Something is already there") }
         if let problem = Self.terrainProblem(d.category, on: t) { return .fail(problem) }
+        if d.category == .feeder || d.category == .waterTrough, world.enclosureAt[p] == nil {
+            return .fail("Feeders and troughs go inside an enclosure")
+        }
         if d.category.isGuestBuilding {
             if world.enclosureAt[p] != nil { return .fail("Guest buildings can't go inside an enclosure") }
             if !p.neighbors4.contains(where: { world.isPath($0) }) {
@@ -221,6 +226,18 @@ extension ZooController {
             world.animals[a.id] = a
             world.finance.record(.animalPurchases, s.cost)
             world.post("\(name) the \(s.name.lowercased()) has arrived at \(enc.name).", kind: .good, subject: .animal(a.id))
+            // Point new players at what the animal needs to eat and drink.
+            let hasFeeder = enc.tiles.contains { world.object(at: $0)?.defId == s.feederId }
+            let hasWater = enc.tiles.contains { t in
+                world.terrain(at: t) == .water || world.object(at: t)?.def?.category == .waterTrough
+            }
+            var needs: [String] = []
+            if !hasFeeder, let f = ObjectCatalog.def(s.feederId) { needs.append(f.name.lowercased()) }
+            if !hasWater { needs.append("water trough") }
+            let tip = "\(enc.name) needs a \(needs.joined(separator: " and a ")) for \(s.name.lowercased())s. Find them under Care."
+            if !needs.isEmpty, !world.messages.suffix(4).contains(where: { $0.text == tip }) {
+                world.post(tip, kind: .warning, subject: .enclosure(enc.id))
+            }
         }
         return CommandResult(success: true, cost: s.cost)
     }

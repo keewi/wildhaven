@@ -10,9 +10,11 @@ final class EnclosureInfo {
     let enclosure: Enclosure
     let tiles: Set<TilePos>
     let tileList: [TilePos]
-    /// Stable tile where food is put out (nearest the guests' viewing side, else the centre).
-    let feedingSpot: TilePos?
-    /// Land tiles next to water, where animals drink.
+    /// Feeder def id → the feeders' tiles in this enclosure.
+    let feeders: [String: [TilePos]]
+    /// Feeder def id → standable tiles next to such a feeder, where animals eat.
+    let feedTiles: [String: [TilePos]]
+    /// Land tiles next to water or a water trough, where animals drink.
     let drinkTiles: [TilePos]
     /// Water tiles inside the enclosure (swimmers swim here).
     let waterTiles: [TilePos]
@@ -24,14 +26,16 @@ final class EnclosureInfo {
     var inWorld = true
     var dungCount = 0
 
-    init(id: Int, enclosure: Enclosure, tiles: Set<TilePos>, tileList: [TilePos], feedingSpot: TilePos?,
+    init(id: Int, enclosure: Enclosure, tiles: Set<TilePos>, tileList: [TilePos],
+         feeders: [String: [TilePos]], feedTiles: [String: [TilePos]],
          drinkTiles: [TilePos], waterTiles: [TilePos], toyTiles: [TilePos], shelterTiles: [TilePos],
          objectDefIds: Set<String>, terrainShares: [Terrain: Double]) {
         self.id = id
         self.enclosure = enclosure
         self.tiles = tiles
         self.tileList = tileList
-        self.feedingSpot = feedingSpot
+        self.feeders = feeders
+        self.feedTiles = feedTiles
         self.drinkTiles = drinkTiles
         self.waterTiles = waterTiles
         self.toyTiles = toyTiles
@@ -39,6 +43,9 @@ final class EnclosureInfo {
         self.objectDefIds = objectDefIds
         self.terrainShares = terrainShares
     }
+
+    func eatTiles(_ sp: SpeciesDef) -> [TilePos] { feedTiles[sp.feederId] ?? [] }
+    func hasFeeder(_ sp: SpeciesDef) -> Bool { !(feeders[sp.feederId] ?? []).isEmpty }
 
     /// 0 = spotless, 1 = filthy, based on dung per tile.
     var dirtiness: Double { min(1, Double(dungCount) / (4 + Double(tiles.count) / 8)) }
@@ -51,6 +58,8 @@ final class EnclosureInfo {
         var toys: [TilePos] = []
         var shelters: [TilePos] = []
         var defs: Set<String> = []
+        var feeders: [String: [TilePos]] = [:]
+        var troughs: [TilePos] = []
         for t in list {
             let ter = world.terrain(at: t) ?? .grass
             counts[ter, default: 0] += 1
@@ -59,6 +68,8 @@ final class EnclosureInfo {
                 defs.insert(d.id)
                 if d.category == .enrichment { toys.append(t) }
                 if d.category == .shelter { shelters.append(t) }
+                if d.category == .feeder { feeders[d.id, default: []].append(t) }
+                if d.category == .waterTrough { troughs.append(t) }
             }
             if isLandStandable(t, world: world), t.neighbors4.contains(where: { world.terrain(at: $0) == .water }) {
                 drink.append(t)
@@ -68,19 +79,17 @@ final class EnclosureInfo {
         var shares: [Terrain: Double] = [:]
         for (k, v) in counts { shares[k] = Double(v) / total }
 
-        // Feeding spot: the land tile nearest the viewing tiles' centroid (or the enclosure centroid).
-        let anchorTiles = enc.viewingTiles.isEmpty ? list : enc.viewingTiles
-        var cx = 0.0, cy = 0.0
-        for t in anchorTiles { cx += Double(t.x) + 0.5; cy += Double(t.y) + 0.5 }
-        let anchor = Vec2(cx / Double(max(1, anchorTiles.count)), cy / Double(max(1, anchorTiles.count)))
-        var best: TilePos?
-        var bestD = Double.infinity
-        for t in list where isLandStandable(t, world: world) {
-            let d = t.center.distance(to: anchor)
-            if d < bestD - 1e-9 { bestD = d; best = t }
+        // Animals eat and drink standing beside a feeder or trough (the objects themselves block the tile).
+        func around(_ spots: [TilePos]) -> [TilePos] {
+            var out = Set<TilePos>()
+            for f in spots { for n in f.neighbors4 where enc.tiles.contains(n) && isLandStandable(n, world: world) { out.insert(n) } }
+            return out.sorted { ($0.y, $0.x) < ($1.y, $1.x) }
         }
+        let feedTiles = feeders.mapValues(around)
+        for t in around(troughs) where !drink.contains(t) { drink.append(t) }
 
-        return EnclosureInfo(id: enc.id, enclosure: enc, tiles: enc.tiles, tileList: list, feedingSpot: best,
+        return EnclosureInfo(id: enc.id, enclosure: enc, tiles: enc.tiles, tileList: list,
+                             feeders: feeders, feedTiles: feedTiles,
                              drinkTiles: drink, waterTiles: water, toyTiles: toys, shelterTiles: shelters,
                              objectDefIds: defs, terrainShares: shares)
     }
@@ -156,8 +165,11 @@ enum Suitability {
             issues.append("\(plural) would love \(AnimalText.withArticle(def.name))")
         }
 
+        if !info.hasFeeder(sp), let f = ObjectCatalog.def(sp.feederId) {
+            issues.append("\(plural) need \(AnimalText.withArticle(f.name)) to eat from")
+        }
         if info.drinkTiles.isEmpty {
-            issues.append("There's no water to drink here")
+            issues.append("There's no water to drink: add a water trough or a pond")
         }
         let dirt = info.dirtiness
         if dirt > 0.5 { issues.append("It's getting dirty in here") }

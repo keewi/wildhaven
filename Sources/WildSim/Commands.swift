@@ -26,7 +26,7 @@ extension ZooController {
         case .paintTerrain(let t, let tiles): return paint(t, tiles, commit)
         case .buildFence(let type, let edges): return buildFences(type, edges, commit)
         case .removeFences(let edges): return removeFences(edges, commit)
-        case .placeObject(let defId, let at): return placeObject(defId, at, commit)
+        case .placeObject(let defId, let at, let rotation): return placeObject(defId, at, rotation, commit)
         case .bulldoze(let at): return bulldoze(at, commit)
         case .adoptAnimal(let speciesId, let at): return adopt(speciesId, at, commit)
         case .sellAnimal(let id): return sellAnimal(id, commit)
@@ -148,7 +148,7 @@ extension ZooController {
 
     // MARK: Objects
 
-    private func placeObject(_ defId: String, _ p: TilePos, _ commit: Bool) -> CommandResult {
+    private func placeObject(_ defId: String, _ p: TilePos, _ rotation: Int, _ commit: Bool) -> CommandResult {
         guard let d = ObjectCatalog.def(defId) else { return .fail("Unknown object") }
         if d.category == .entrance { return .fail("The zoo already has an entrance") }
         guard let t = world.terrain(at: p) else { return .fail("That's outside the zoo") }
@@ -166,7 +166,7 @@ extension ZooController {
         }
         if notEnough(d.cost) { return .fail(Self.notEnoughMoney) }
         if commit {
-            world.addObject(PlacedObject(id: world.makeId(), defId: d.id, origin: p))
+            world.addObject(PlacedObject(id: world.makeId(), defId: d.id, origin: p, rotation: d.isRotatable ? rotation : 0))
             world.finance.record(.construction, d.cost)
         }
         return CommandResult(success: true, cost: d.cost)

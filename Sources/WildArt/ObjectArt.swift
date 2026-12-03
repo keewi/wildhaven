@@ -31,7 +31,7 @@ enum ObjectArt {
         case "drinkStand": return Buildings.drinkStand()
         case "giftShop": return Buildings.giftShop()
         case "restroom": return Buildings.restroom()
-        case "bench": return bench()
+        case "bench": return bench(rotation: 0)
         case "trashCan": return trashCan()
         case "entranceGate": return Buildings.entrance()
         default: return boulder()
@@ -672,37 +672,65 @@ enum ObjectArt {
         }
     }
 
-    static func bench() -> SpriteImage {
-        Bake.scenery(size: CGSize(width: 32, height: 24), origin: P(16, 9), soften: 0.35, shadow: { c in
-            Bake.castShadow(c, Shape.poly([P(-12, 4), P(10, -7), P(6, -9), P(-15, 2)]), opacity: 0.28, blur: 1.3)
+    /// Rotatable objects at a quarter turn; anything else ignores rotation.
+    static func make(_ id: String, rotation: Int) -> SpriteImage {
+        switch id {
+        case "bench": return bench(rotation: rotation)
+        default: return make(id)
+        }
+    }
+
+    /// Rotation 0: runs along +x (screen down-right), seat faces +y (viewer-left).
+    /// 1: mirrored, faces +x (viewer-right). 2 and 3: the same two lines seen from behind (seat faces away).
+    static func bench(rotation: Int) -> SpriteImage {
+        let r = ((rotation % 4) + 4) % 4
+        let sx: CGFloat = (r == 1 || r == 3) ? -1 : 1      // mirror across the vertical axis
+        let away = r >= 2                                   // seat faces away from the viewer
+        return Bake.scenery(size: CGSize(width: 32, height: 24), origin: P(16, 9), soften: 0.35, shadow: { c in
+            Bake.castShadow(c, Shape.poly([P(-12 * sx, 4), P(10 * sx, -7), P(6 * sx, -9), P(-15 * sx, 2)]),
+                            opacity: 0.28, blur: 1.3)
         }) { c in
-            // A bench along the iso axis (down-right), seat facing the viewer-left.
-            let d = P(0.894, -0.447)       // along
-            let n = P(-0.894, -0.447)      // toward viewer (front)
+            let d = P(0.894 * sx, -0.447)                       // along the bench
+            let toViewer = P(-0.894 * sx, -0.447)               // screen down-left (or down-right mirrored)
+            let n = away ? toViewer * -1 : toViewer             // the side the seat faces
             let a = d * -10, b = d * 10
             let wood = Pal(0xC79A6B, 0x9C744E, 0x6E5036)
             let iron = Pal(0x6D747A, 0x474D52, 0x2C3034)
-            // legs
-            for t: CGFloat in [0.12, 0.88] {
-                let p = a.lerp(b, t)
-                c.shade(Shape.limb(p + n * 1.5, p + n * 1.5 + P(0, 4.2), 1.1, 1.0), iron, highlight: 0.3, shadow: 0.3)
-                c.shade(Shape.limb(p - n * 1.2, p - n * 1.2 + P(0, 9.5), 1.1, 1.0), iron, highlight: 0.3, shadow: 0.3)
+            let front = Shape.poly([a + n * 2.4 + P(0, 4.2), b + n * 2.4 + P(0, 4.2),
+                                    b + n * 2.4 + P(0, 3.3), a + n * 2.4 + P(0, 3.3)])
+            func legs(_ side: CGFloat) {   // side +1: short front legs, -1: tall back legs
+                for t: CGFloat in [0.12, 0.88] {
+                    let p = a.lerp(b, t)
+                    if side > 0 {
+                        c.shade(Shape.limb(p + n * 1.5, p + n * 1.5 + P(0, 4.2), 1.1, 1.0), iron, highlight: 0.3, shadow: 0.3)
+                    } else {
+                        c.shade(Shape.limb(p - n * 1.2, p - n * 1.2 + P(0, 9.5), 1.1, 1.0), iron, highlight: 0.3, shadow: 0.3)
+                    }
+                }
             }
-            // backrest slats
-            for k in 0..<2 {
-                let h = 6.6 + CGFloat(k) * 2.2
-                let o = n * -1.5 + P(0, h)
-                let slat = Shape.poly([a + o, b + o, b + o + P(0, 1.5), a + o + P(0, 1.5)])
-                c.shade(slat, wood, highlight: 0.3, shadow: 0.3, lightDir: P(0.2, 1))
+            func backrest() {
+                for k in 0..<2 {
+                    let h = 6.6 + CGFloat(k) * 2.2
+                    let o = n * -1.5 + P(0, h)
+                    let slat = Shape.poly([a + o, b + o, b + o + P(0, 1.5), a + o + P(0, 1.5)])
+                    c.shade(slat, wood, highlight: 0.3, shadow: 0.3, lightDir: P(0.2, 1))
+                }
             }
-            // seat slats
-            for k in 0..<3 {
-                let o = n * (CGFloat(k) * 1.3 - 1.2) + P(0, 4.2)
-                let slat = Shape.poly([a + o, b + o, b + o + n * 1.1, a + o + n * 1.1])
-                c.shade(slat, wood.lighter(0.1), highlight: 0.4, shadow: 0.2, lightDir: P(0.2, 1))
+            func seat() {
+                for k in 0..<3 {
+                    let o = n * (CGFloat(k) * 1.3 - 1.2) + P(0, 4.2)
+                    let slat = Shape.poly([a + o, b + o, b + o + n * 1.1, a + o + n * 1.1])
+                    c.shade(slat, wood.lighter(0.1), highlight: 0.4, shadow: 0.2, lightDir: P(0.2, 1))
+                }
             }
-            let front = Shape.poly([a + n * 2.4 + P(0, 4.2), b + n * 2.4 + P(0, 4.2), b + n * 2.4 + P(0, 3.3), a + n * 2.4 + P(0, 3.3)])
-            c.shade(front, wood.darker(0.2), highlight: 0.2, shadow: 0.2)
+            // Paint far to near.
+            if away {
+                legs(1); c.shade(front, wood.darker(0.2), highlight: 0.2, shadow: 0.2)
+                seat(); legs(-1); backrest()
+            } else {
+                legs(1); legs(-1); backrest(); seat()
+                c.shade(front, wood.darker(0.2), highlight: 0.2, shadow: 0.2)
+            }
         }
     }
 

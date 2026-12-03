@@ -266,6 +266,11 @@ enum HUDKeys {
                 ui.category = nil
             }
             return true
+        case "r":
+            // Turn the object in hand (benches); ignored for everything else.
+            guard case .object(let id) = session.tool, ObjectCatalog.def(id)?.isRotatable == true else { return false }
+            session.placementRotation = (session.placementRotation + 1) % 4
+            return true
         case "f": ui.toggle(.finances, session: session); return true
         case "g": ui.toggle(.goals, session: session); return true
         case "m": ui.toggle(.messages, session: session); return true

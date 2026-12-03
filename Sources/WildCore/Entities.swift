@@ -28,11 +28,21 @@ public final class PlacedObject: Codable, Identifiable {
     /// Purchases made this month (for the info panel).
     public var salesThisMonth: Int = 0
     public var revenueThisMonth: Double = 0
+    /// Quarter turns (0...3) for rotatable objects; optional so older saves still load.
+    private var turns: Int?
 
-    public init(id: Int, defId: String, origin: TilePos) {
+    public init(id: Int, defId: String, origin: TilePos, rotation: Int = 0) {
         self.id = id
         self.defId = defId
         self.origin = origin
+        self.turns = rotation == 0 ? nil : ((rotation % 4) + 4) % 4
+    }
+
+    /// Which way the object faces, in quarter turns: 0 = front toward +y (screen down-left),
+    /// 1 = toward +x (down-right), 2 = toward -y (up-right), 3 = toward -x (up-left).
+    public var rotation: Int {
+        get { turns ?? 0 }
+        set { let r = ((newValue % 4) + 4) % 4; turns = r == 0 ? nil : r }
     }
 
     public var def: ObjectDef? { ObjectCatalog.def(defId) }

@@ -17,7 +17,7 @@ enum DiagnosticArt {
         case .terrain(let t, let v): s = terrain(t, v)
         case .fence(let type, let side, let damaged): s = fence(type, side, damaged)
         case .gate(let type, let side): s = fence(type, side, false)
-        case .object(let id): s = object(id)
+        case .object(let id), .turnedObject(let id, _): s = object(id)
         case .animal(let sp, let pose, let frame, let baby, _): s = animal(sp, pose, frame, baby)
         case .person(let kind, let pose, let frame): s = person(kind, pose, frame)
         case .litter(let k):

@@ -92,7 +92,10 @@ public final class SpriteFactory {
                 keys.append(.gate(f, side: s))
             }
         }
-        for o in ObjectCatalog.all { keys.append(.object(o.id)) }
+        for o in ObjectCatalog.all {
+            keys.append(.object(o.id))
+            if o.isRotatable { for r in 1...3 { keys.append(.turnedObject(o.id, rotation: r)) } }
+        }
         for sp in SpeciesCatalog.all {
             keys.append(.animal(species: sp.id, pose: .stand, frame: 0, baby: false))
             for f in 0..<SpriteKey.walkFrames { keys.append(.animal(species: sp.id, pose: .walk, frame: f, baby: false)) }
@@ -112,7 +115,10 @@ public final class SpriteFactory {
                 keys.append(.gate(f, side: s))
             }
         }
-        for o in ObjectCatalog.all { keys.append(.object(o.id)) }
+        for o in ObjectCatalog.all {
+            keys.append(.object(o.id))
+            if o.isRotatable { for r in 1...3 { keys.append(.turnedObject(o.id, rotation: r)) } }
+        }
         for sp in SpeciesCatalog.all {
             for baby in [false, true] {
                 for pose in AnimalPose.allCases {
@@ -146,6 +152,8 @@ public final class SpriteFactory {
             return FenceArt.make(type, side: side, damaged: damaged)
         case let .gate(type, side):
             return FenceArt.gate(type, side: side)
+        case let .turnedObject(id, rotation):
+            return ObjectArt.make(id, rotation: rotation)
         case let .object(id):
             return ObjectArt.make(id)
         case let .animal(species, pose, frame, baby, female):

@@ -26,7 +26,7 @@ public enum RenderDebug {
             case .paintTerrain(let t, let tiles): return CommandResult(success: true, cost: t.cost * Double(tiles.count))
             case .buildFence(let type, let edges):
                 return ok(edges.flatMap { [$0.tiles.0, $0.tiles.1] }.filter(world.inBounds), type.cost * Double(edges.count))
-            case .placeObject(let id, let at): return ok([at], ObjectCatalog.def(id)?.cost ?? 0)
+            case .placeObject(let id, let at, _): return ok([at], ObjectCatalog.def(id)?.cost ?? 0)
             case .adoptAnimal(let id, let at): return ok([at], SpeciesCatalog.def(id)?.cost ?? 0)
             case .hireStaff(_, let at): return ok(at.map { [$0] } ?? [], 0)
             default: return CommandResult(success: true)

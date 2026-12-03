@@ -51,6 +51,7 @@ final class ContactSheetTests: XCTestCase {
         case let .terrain(t, v): return "\(t.rawValue) \(v)"
         case let .fence(t, s, d): return "\(t.rawValue) \(s.rawValue)\(d ? " dmg" : "")"
         case let .object(id): return id
+        case let .turnedObject(id, r): return "\(id) turn \(r)"
         case let .gate(t, s): return "\(t.rawValue) \(s.rawValue) gate"
         case let .animal(sp, pose, f, baby, female): return "\(sp)\(baby ? " baby" : "")\(female ? " female" : "") \(pose.rawValue)\(SpriteKey.frameCount(pose) > 1 ? " \(f)" : "")"
         case let .person(k, pose, f):
@@ -75,7 +76,7 @@ final class ContactSheetTests: XCTestCase {
         let people = keys.filter { if case .person = $0 { return true } else { return false } }
         try renderSheet(people, f, name: "sheet-people.png", cols: 14, cellW: 30, cellH: 34, zoom: 4)
         var objs = keys.filter {
-            switch $0 { case .object, .fence, .gate: return true; default: return false }
+            switch $0 { case .object, .turnedObject, .fence, .gate: return true; default: return false }
         }
         for id in ["hayRack", "meatTray", "fishBucket", "waterTrough"] where !objs.contains(.object(id)) {
             objs.append(.object(id))

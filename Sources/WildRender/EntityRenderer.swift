@@ -125,7 +125,7 @@ final class EntityRenderer {
             objectNodes[id] = nil
         }
         for (id, o) in world.objects {
-            let key = SpriteKey.object(o.defId)
+            let key = SpriteKey.object(o.defId, rotation: o.rotation)
             let n: SKSpriteNode
             if let r = objectNodes[id] {
                 n = r.node

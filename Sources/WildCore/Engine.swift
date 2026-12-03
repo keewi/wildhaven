@@ -25,7 +25,7 @@ public enum ZooCommand {
     case paintTerrain(Terrain, [TilePos])
     case buildFence(FenceType, [EdgeKey])
     case removeFences([EdgeKey])
-    case placeObject(defId: String, at: TilePos)
+    case placeObject(defId: String, at: TilePos, rotation: Int = 0)
     /// Removes the object, fence-less terrain stays. Refunds part of the cost.
     case bulldoze(TilePos)
     case adoptAnimal(speciesId: String, at: TilePos)
@@ -110,6 +110,8 @@ public final class SessionState {
     public var toastId: Int = 0
     /// Set by the renderer when a placement preview is active, for the HUD to show the price.
     public var previewCost: Double?
+    /// Quarter turns applied to the next rotatable object placed (R turns it).
+    public var placementRotation = 0
     /// Request the camera to centre on a tile (set by UI, consumed by the renderer).
     public var cameraFocusRequest: TilePos?
     public var showGrid: Bool = false

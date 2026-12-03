@@ -361,3 +361,8 @@ public extension SpeciesDef {
         }
     }
 }
+
+public extension ObjectDef {
+    /// Objects whose facing matters and can be turned before placing (R).
+    var isRotatable: Bool { category == .bench }
+}

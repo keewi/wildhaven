@@ -418,6 +418,16 @@ private struct PlacementPill: View {
                     Text(PaletteItem.toolName(tool)).hudText(11.5, weight: .bold)
                     Text("Esc or ⌃-click to stop").hudText(10).foregroundStyle(Theme.inkFaint)
                 }
+                if case .object(let id) = tool, ObjectCatalog.def(id)?.isRotatable == true {
+                    Capsule().fill(Theme.outline.opacity(0.14)).frame(width: 1, height: 24)
+                    Button {
+                        env.session.placementRotation = (env.session.placementRotation + 1) % 4
+                    } label: {
+                        Label("Rotate", systemImage: "arrow.clockwise").hudText(11.5, weight: .semibold)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Rotate (R)")
+                }
                 if let cost = env.session.previewCost {
                     Capsule().fill(Theme.outline.opacity(0.14)).frame(width: 1, height: 24)
                     VStack(alignment: .leading, spacing: 1) {

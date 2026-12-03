@@ -19,6 +19,7 @@ final class ToolController {
     private var dragStartPoint: CGPoint?
     private var isDragging = false
     private var lastTool: Tool?
+    private var lastRotation = 0
     private var lastPreviewSignature: String?
     private var lastWorldRevision = (-1, -1, -1, -1)
     var needsRefresh = true
@@ -181,7 +182,7 @@ final class ToolController {
             let existing = e.filter { world.fences[$0] != nil }
             return e.isEmpty ? nil : .removeFences(existing.isEmpty ? e : existing)
         case .object(let id):
-            return hoverTile.map { .placeObject(defId: id, at: $0) }
+            return hoverTile.map { .placeObject(defId: id, at: $0, rotation: session.placementRotation) }
         case .animal(let id):
             return hoverTile.map { .adoptAnimal(speciesId: id, at: $0) }
         case .staff(let role):
@@ -200,6 +201,7 @@ final class ToolController {
             if tool == .select { session.previewCost = nil }
             cancelDrag()
         }
+        if session.placementRotation != lastRotation { lastRotation = session.placementRotation; needsRefresh = true }
         let rev = (world.terrainRevision, world.fenceRevision, world.objectRevision, world.enclosureRevision)
         if rev != lastWorldRevision { lastWorldRevision = rev; needsRefresh = true }
         guard needsRefresh else { return }
@@ -233,7 +235,7 @@ final class ToolController {
             edges = lineEdges()
             edgeColor = (result?.success ?? false) ? Palette.invalid : Palette.rgb(0x9A8E80)
         case .object(let id):
-            if let h = hover { diamonds.append((h, color, nil)); ghosts.append((.object(id), h.center.screen, color)) }
+            if let h = hover { diamonds.append((h, color, nil)); ghosts.append((.object(id, rotation: session.placementRotation), h.center.screen, color)) }
         case .animal(let id):
             if let h = hover {
                 diamonds.append((h, color, nil))

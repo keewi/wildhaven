@@ -651,6 +651,9 @@ public final class GuestSystem: GameSystem {
                 setState(g, .usingRestroom)
             case .bench:
                 b.activityDuration = rand(5, 8)
+                // Sit on the seat, facing the way the bench faces (rotations 0 and 3 face screen-left).
+                g.pos = obj.origin.center
+                g.facing = (obj.rotation == 0 || obj.rotation == 3) ? .left : .right
                 setState(g, .resting)
             case .trashCan:
                 handleTrash(g, b, world)

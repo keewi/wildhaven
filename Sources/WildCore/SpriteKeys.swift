@@ -30,6 +30,8 @@ public enum SpriteKey: Hashable {
     case gate(FenceType, side: EdgeSide)
     /// A placed object by `ObjectDef.id`.
     case object(String)
+    /// A rotatable object turned 1...3 quarter turns (rotation 0 uses `.object`).
+    case turnedObject(String, rotation: Int)
     /// Animals are drawn facing RIGHT; the renderer mirrors them for left.
     /// `female` only changes the look where the species shows it (adult lionesses have no mane).
     case animal(species: String, pose: AnimalPose, frame: Int, baby: Bool, female: Bool = false)
@@ -52,5 +54,13 @@ public enum SpriteKey: Hashable {
 
     public static func frameCount(_ pose: PersonPose) -> Int {
         pose == .walk ? walkFrames : 1
+    }
+}
+
+public extension SpriteKey {
+    /// The sprite for an object at a given rotation.
+    static func object(_ id: String, rotation: Int) -> SpriteKey {
+        let r = ((rotation % 4) + 4) % 4
+        return r == 0 || ObjectCatalog.def(id)?.isRotatable != true ? .object(id) : .turnedObject(id, rotation: r)
     }
 }

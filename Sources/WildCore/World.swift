@@ -29,6 +29,8 @@ public final class GameWorld: Codable {
     public var totalVisitors: Int = 0
     public var goalsMet: Bool = false
     public var scenarioFailed: Bool = false
+    /// Which goals are done, how long held goals have held, babies born and the medal won.
+    public var progress = ScenarioProgress()
 
     private var nextId: Int = 1
 
@@ -56,7 +58,7 @@ public final class GameWorld: Codable {
     enum CodingKeys: String, CodingKey {
         case width, height, terrain, fences, objects, animals, guests, staff, enclosures, litter, messages
         case finance, clock, scenario, zooRating, entranceTile, totalVisitors, goalsMet, scenarioFailed, nextId
-        case zooName, zooId
+        case zooName, zooId, progress
     }
 
     public init(from decoder: Decoder) throws {
@@ -83,6 +85,20 @@ public final class GameWorld: Codable {
         nextId = try c.decode(Int.self, forKey: .nextId)
         zooName = try c.decodeIfPresent(String.self, forKey: .zooName) ?? scenario.name
         zooId = try c.decodeIfPresent(String.self, forKey: .zooId) ?? UUID().uuidString
+        progress = try c.decodeIfPresent(ScenarioProgress.self, forKey: .progress) ?? ScenarioProgress()
+        // Older saves: the zoo kept its own copy of the scenario, so pick up campaign info added since.
+        if let current = ScenarioCatalog.def(scenario.id), scenario.campaignStep == nil {
+            scenario.campaignStep = current.campaignStep
+            scenario.bonusGoals = current.bonusGoals
+            scenario.parDays = current.parDays
+            for (i, g) in current.goals.enumerated() where i < scenario.goals.count && scenario.goals[i].kind == g.kind {
+                scenario.goals[i].reward = g.reward
+            }
+        }
+        if goalsMet && progress.done.count < scenario.goals.count {
+            for i in scenario.goals.indices { progress.done[i] = progress.done[i] ?? clock.day }
+            progress.medal = progress.medal ?? .bronze
+        }
         rebuildIndexes()
     }
 
@@ -107,6 +123,7 @@ public final class GameWorld: Codable {
         try c.encode(totalVisitors, forKey: .totalVisitors)
         try c.encode(zooName, forKey: .zooName)
         try c.encode(zooId, forKey: .zooId)
+        try c.encode(progress, forKey: .progress)
         try c.encode(goalsMet, forKey: .goalsMet)
         try c.encode(scenarioFailed, forKey: .scenarioFailed)
         try c.encode(nextId, forKey: .nextId)
@@ -346,5 +363,52 @@ public extension GameWorld {
             }
         }
         return weakest
+    }
+}
+
+
+/// A zoo's progress through its scenario.
+public struct ScenarioProgress: Codable, Sendable, Hashable {
+    /// Goal index → game day it was completed.
+    public var done: [Int: Double] = [:]
+    public var bonusDone: [Int: Double] = [:]
+    /// Goal index → days it has stayed met so far (for goals that must hold).
+    public var held: [Int: Double] = [:]
+    public var bonusHeld: [Int: Double] = [:]
+    public var babiesBorn = 0
+    public var wonDay: Double?
+    public var medal: Medal?
+
+    public init() {}
+}
+
+public extension GameWorld {
+    /// The current value a goal is measured against.
+    func goalValue(_ kind: ScenarioGoal.Kind) -> Double {
+        switch kind {
+        case .zooRating: return zooRating
+        case .guestsInZoo: return Double(activeGuests.count)
+        case .cash: return finance.cash
+        case .speciesCount: return Double(exhibitedSpecies.count)
+        case .animalHappiness: return averageAnimalHappiness * 100
+        case .totalVisitors: return Double(totalVisitors)
+        case .monthlyProfit:
+            guard let m = finance.history.last else { return 0 }
+            return m.ledger.reduce(0) { $0 + ($1.key.isIncome ? $1.value : -$1.value) }
+        case .standSales:
+            let now = finance.thisMonth[.concessions] ?? 0
+            return max(now, finance.history.last?.ledger[.concessions] ?? 0)
+        case .babiesBorn: return Double(progress.babiesBorn)
+        case .animalCount: return Double(animals.values.filter { $0.state != .escaped }.count)
+        }
+    }
+
+    /// The medal this zoo would earn if it finished now (nil until every main goal is done).
+    func medalIfWonNow() -> Medal? {
+        guard scenario.goals.indices.allSatisfy({ progress.done[$0] != nil }) else { return nil }
+        let bonusAll = scenario.bonus.indices.allSatisfy { progress.bonusDone[$0] != nil }
+        guard bonusAll, !scenario.bonus.isEmpty else { return .bronze }
+        if let par = scenario.parDays, clock.day <= par { return .gold }
+        return .silver
     }
 }

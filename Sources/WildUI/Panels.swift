@@ -196,7 +196,8 @@ struct GoalsPanel: View {
             Text(s.blurb).hudText(11.5).foregroundStyle(Theme.inkSoft).fixedSize(horizontal: false, vertical: true)
 
             if w.goalsMet {
-                statusRow(symbol: "checkmark.seal.fill", text: "All goals met. Well done!", color: Theme.leafDark)
+                statusRow(symbol: "checkmark.seal.fill",
+                          text: "All goals met: \((w.progress.medal ?? .bronze).name.lowercased()) medal!", color: Theme.leafDark)
             } else if w.scenarioFailed {
                 statusRow(symbol: "xmark.octagon.fill", text: "The scenario has ended without all goals met.", color: Theme.clay)
             }
@@ -205,10 +206,23 @@ struct GoalsPanel: View {
                 Text("No goals here. Build the zoo you want.").hudText(12).foregroundStyle(Theme.inkSoft)
             } else {
                 VStack(spacing: 8) {
-                    ForEach(Array(s.goals.enumerated()), id: \.offset) { _, g in
-                        GoalRow(p: WorldQuery.progress(g, world: w))
+                    ForEach(Array(s.goals.enumerated()), id: \.offset) { i, g in
+                        GoalRow(p: WorldQuery.progress(g, index: i, world: w))
                     }
                 }
+                if !s.bonus.isEmpty {
+                    HStack(spacing: 5) {
+                        Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(Theme.sun)
+                        Text("Bonus goals").hudText(11.5, weight: .bold).foregroundStyle(Theme.inkSoft)
+                    }
+                    .padding(.top, 2)
+                    VStack(spacing: 8) {
+                        ForEach(Array(s.bonus.enumerated()), id: \.offset) { i, g in
+                            GoalRow(p: WorldQuery.progress(g, index: i, bonus: true, world: w))
+                        }
+                    }
+                }
+                MedalLadder(world: w)
             }
 
             if let deadline = s.deadlineDays, !w.goalsMet {
@@ -246,19 +260,91 @@ private struct GoalRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: p.met ? "checkmark.circle.fill" : "circle")
+            Image(systemName: p.done ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: 14))
-                .foregroundStyle(p.met ? Theme.leaf : Theme.inkFaint)
+                .foregroundStyle(p.done ? Theme.leaf : Theme.inkFaint)
             VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(p.goal.description).hudText(12, weight: .semibold)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(p.goal.description).hudText(12, weight: .semibold).fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Text("\(p.currentText) / \(p.targetText)").hudText(11, weight: .semibold).monospacedDigit()
-                        .foregroundStyle(p.met ? Theme.leafDark : Theme.inkSoft)
+                    Text(p.done ? "Done" : "\(p.currentText) / \(p.targetText)").hudText(11, weight: .semibold).monospacedDigit()
+                        .foregroundStyle(p.done ? Theme.leafDark : Theme.inkSoft)
                 }
-                MeterBar(value: p.fraction, color: p.met ? Theme.leaf : Theme.sun, height: 6)
+                MeterBar(value: p.fraction, color: p.done ? Theme.leaf : Theme.sun, height: 6)
+                if let note {
+                    Text(note).hudText(10.5).foregroundStyle(Theme.inkFaint)
+                }
             }
         }
+    }
+
+    private var note: String? {
+        var parts: [String] = []
+        if !p.done, let h = p.goal.holdDays, h > 0 {
+            parts.append(p.heldDays > 0 ? "Held \(Int(p.heldDays)) of \(Int(h)) days" : "Must hold for \(Int(h)) days in a row")
+        }
+        if !p.done, let r = p.goal.reward, r > 0 { parts.append("Reward \(Fmt.money(r))") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+/// Bronze / silver / gold, with what each needs and which is won so far.
+private struct MedalLadder: View {
+    let world: GameWorld
+
+    var body: some View {
+        let s = world.scenario
+        let won = world.progress.medal
+        VStack(alignment: .leading, spacing: 5) {
+            row(.bronze, "Complete every goal", won)
+            if !s.bonus.isEmpty { row(.silver, "Also complete the bonus goals", won) }
+            if let par = s.parDays, !s.bonus.isEmpty {
+                row(.gold, "All of that by \(Fmt.clock(day: par).displayDate)", won)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.well.opacity(0.45)))
+    }
+
+    private func row(_ m: Medal, _ text: String, _ won: Medal?) -> some View {
+        let got = (won ?? .bronze) >= m && won != nil
+        return HStack(spacing: 7) {
+            MedalBadge(medal: m, size: 15, dimmed: !got)
+            Text(m.name).hudText(11.5, weight: .bold).frame(width: 46, alignment: .leading)
+            Text(text).hudText(11).foregroundStyle(got ? Theme.leafDark : Theme.inkSoft)
+            Spacer(minLength: 0)
+            if got { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.leafDark) }
+        }
+    }
+}
+
+/// A round medal: bronze, silver or gold.
+public struct MedalBadge: View {
+    let medal: Medal
+    var size: CGFloat = 18
+    var dimmed = false
+
+    public init(medal: Medal, size: CGFloat = 18, dimmed: Bool = false) {
+        self.medal = medal; self.size = size; self.dimmed = dimmed
+    }
+
+    public var body: some View {
+        let (light, dark): (Color, Color) = {
+            switch medal {
+            case .bronze: return (Color(hex: 0xE7A86C), Color(hex: 0x9A5A2C))
+            case .silver: return (Color(hex: 0xF1F1EC), Color(hex: 0x8F9599))
+            case .gold: return (Color(hex: 0xFBE08A), Color(hex: 0xC48A1E))
+            }
+        }()
+        ZStack {
+            Circle().fill(LinearGradient(colors: [light, dark], startPoint: .topTrailing, endPoint: .bottomLeading))
+            Circle().strokeBorder(Theme.outline.opacity(0.7), lineWidth: max(0.8, size * 0.06))
+            Image(systemName: "star.fill").font(.system(size: size * 0.48, weight: .bold)).foregroundStyle(dark.opacity(0.85))
+        }
+        .frame(width: size, height: size)
+        .opacity(dimmed ? 0.3 : 1)
+        .saturation(dimmed ? 0.2 : 1)
     }
 }
 
@@ -330,18 +416,30 @@ struct ScenarioBanner: View {
             let won = w.goalsMet
             let onTime = w.failedOnTime
             HStack(spacing: 14) {
-                Image(systemName: won ? "rosette" : onTime ? "hourglass.bottomhalf.filled" : "banknote")
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(won ? Theme.sun : Theme.clay)
+                if won {
+                    MedalBadge(medal: w.progress.medal ?? .bronze, size: 34)
+                } else {
+                    Image(systemName: onTime ? "hourglass.bottomhalf.filled" : "banknote")
+                        .font(.system(size: 26, weight: .semibold))
+                        .foregroundStyle(Theme.clay)
+                }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(won ? "You did it!" : onTime ? "Out of time" : "Out of money").hudText(18, weight: .heavy)
-                    Text(won ? "\(w.scenario.name) is complete. Every goal is met."
+                    Text(won ? "You did it! \((w.progress.medal ?? .bronze).name) medal" : onTime ? "Out of time" : "Out of money")
+                        .hudText(18, weight: .heavy)
+                    Text(won ? wonText(w)
                              : onTime ? "The deadline for \(w.scenario.name) has passed."
                              : "The zoo was in debt for three months in a row. \(w.scenario.name) has failed.")
                         .hudText(12).foregroundStyle(Theme.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 360, alignment: .leading)
                 }
                 VStack(spacing: 4) {
-                    Button("Keep playing") { env.ui.bannerDismissed = true }.buttonStyle(.hud(.primary))
+                    if won, let next = ScenarioCatalog.next(after: w.scenario.id) {
+                        Button("Next: \(next.name)") { env.actions.startScenario(next) }.buttonStyle(.hud(.primary))
+                        Button("Keep playing") { env.ui.bannerDismissed = true }.buttonStyle(.hud(.ghost))
+                    } else {
+                        Button("Keep playing") { env.ui.bannerDismissed = true }.buttonStyle(.hud(.primary))
+                    }
                     Button("Back to title") { env.actions.quitToMenu() }.buttonStyle(.hud(.ghost))
                 }
             }
@@ -358,6 +456,19 @@ struct ScenarioBanner: View {
             .shadow(color: Theme.outline.opacity(0.35), radius: 4, x: -3, y: 4)
         }
     }
+}
+
+private func wonText(_ w: GameWorld) -> String {
+    let s = w.scenario
+    let days = Int((w.progress.wonDay ?? w.clock.day).rounded())
+    var t = "\(s.name) is complete in \(days) days."
+    switch w.progress.medal ?? .bronze {
+    case .bronze where !s.bonus.isEmpty: t += " Finish the bonus goals for silver."
+    case .silver where s.parDays != nil: t += " Next time, beat \(Int(s.parDays!)) days for gold."
+    default: break
+    }
+    if let next = ScenarioCatalog.next(after: s.id) { t += " \(next.name) is now unlocked." }
+    return t
 }
 
 // MARK: - Pause menu

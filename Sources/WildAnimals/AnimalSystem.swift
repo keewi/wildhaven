@@ -251,7 +251,9 @@ public final class AnimalSystem: GameSystem {
         }
 
         // Boredom builds while awake (not in their sleep); a toy session clears a good chunk of it.
-        if a.state != .sleeping { a.fun -= 0.4 * dt }
+        // A toy they love keeps them busy between play sessions, so boredom builds more slowly.
+        let lovedToy = info?.bestToy(for: sp) == .loves
+        if a.state != .sleeping { a.fun -= (lovedToy ? 0.25 : 0.4) * dt }
         switch a.state {
         case .playing: a.fun += 4.0 * (brains[a.id]?.toyFun ?? 1) * dt
         case .swimming: a.fun += 1.5 * dt; a.thirst += 0.3 * dt
@@ -262,6 +264,7 @@ public final class AnimalSystem: GameSystem {
             let liked = sp.likedObjects.filter { info.objectDefIds.contains($0) }.count
             a.fun += min(0.24, 0.08 * Double(liked)) * dt
         }
+        if lovedToy { a.fun += 0.1 * dt }
 
         var socialTarget: Double
         if a.state == .escaped {
@@ -289,7 +292,7 @@ public final class AnimalSystem: GameSystem {
         a.fun = clamp(a.fun); a.social = clamp(a.social); a.environment = clamp(a.environment)
         a.health = clamp(a.health)
         a.happiness = clamp(0.2 * a.hunger + 0.15 * a.thirst + 0.15 * a.social + 0.25 * a.environment
-                            + 0.1 * a.fun + 0.15 * a.health)
+                            + 0.1 * a.fun + 0.15 * a.health + (lovedToy ? 0.05 : 0))
     }
 
     // MARK: - Warnings
@@ -395,7 +398,10 @@ public final class AnimalSystem: GameSystem {
         if isNight && a.energy < 0.85 && chance(0.7) { return go(.sleep, a, sp, b, world, info) }
         // A bored animal goes looking for its toy.
         let toyLevel = info.bestToy(for: sp)
-        if a.fun < 0.35, let toyLevel, toyLevel > .meh, chance(0.6) { return go(.play, a, sp, b, world, info) }
+        // Animals go looking for a toy they love long before boredom sets in.
+        if let toyLevel, toyLevel > .meh, a.fun < (toyLevel == .loves ? 0.6 : 0.35), chance(0.6) {
+            return go(.play, a, sp, b, world, info)
+        }
 
         let others = (groupCounts[info.id]?[sp.id] ?? 1) > 1
         var options: [(AnimalBrain.Intent, Double)] = [(.wander, 40), (.none, 18)]
@@ -678,6 +684,7 @@ public final class AnimalSystem: GameSystem {
             let nb = AnimalBrain(rng: &rng)
             nb.homeId = b.homeId
             brains[baby.id] = nb
+            world.progress.babiesBorn += 1
             world.post("\(AnimalText.label(a, sp)) had a baby! Say hello to little \(name).", kind: .good,
                        subject: .animal(baby.id))
             return baby

@@ -8,11 +8,15 @@ public struct HUDActions {
     public var save: () -> Void
     public var load: (URL) -> Void
     public var quitToMenu: () -> Void
+    /// Starts a fresh zoo in another scenario (the campaign's next step).
+    public var startScenario: (ScenarioDef) -> Void
 
-    public init(save: @escaping () -> Void, load: @escaping (URL) -> Void, quitToMenu: @escaping () -> Void) {
+    public init(save: @escaping () -> Void, load: @escaping (URL) -> Void, quitToMenu: @escaping () -> Void,
+                startScenario: @escaping (ScenarioDef) -> Void = { _ in }) {
         self.save = save
         self.load = load
         self.quitToMenu = quitToMenu
+        self.startScenario = startScenario
     }
 }
 

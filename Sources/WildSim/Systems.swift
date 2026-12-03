@@ -188,15 +188,7 @@ final class GoalsSystem: GameSystem {
         Self.check(world)
     }
 
-    static func value(_ kind: ScenarioGoal.Kind, in w: GameWorld) -> Double {
-        switch kind {
-        case .zooRating: return w.zooRating
-        case .guestsInZoo: return Double(w.activeGuests.count)
-        case .cash: return w.finance.cash
-        case .speciesCount: return Double(w.exhibitedSpecies.count)
-        case .animalHappiness: return w.averageAnimalHappiness * 100
-        }
-    }
+    static func value(_ kind: ScenarioGoal.Kind, in w: GameWorld) -> Double { w.goalValue(kind) }
 
     static func isMet(_ g: ScenarioGoal, in w: GameWorld) -> Bool { value(g.kind, in: w) >= g.target }
 
@@ -212,10 +204,51 @@ final class GoalsSystem: GameSystem {
 
     static func check(_ w: GameWorld) {
         let s = w.scenario
-        guard !s.goals.isEmpty, !w.goalsMet, !w.scenarioFailed else { return }
-        if s.goals.allSatisfy({ isMet($0, in: w) }) {
+        guard !s.goals.isEmpty, !w.scenarioFailed else { return }
+        let deadlinePassed = s.deadlineDays.map { w.clock.day >= $0 } ?? false
+
+        // Bonus goals keep counting after the main goals are done, until the deadline, so the medal can improve.
+        if !deadlinePassed {
+            for (i, g) in s.bonus.enumerated() where w.progress.bonusDone[i] == nil {
+                var held = w.progress.bonusHeld[i]
+                let complete = advance(g, held: &held, in: w)
+                w.progress.bonusHeld[i] = held
+                if complete {
+                    w.progress.bonusDone[i] = w.clock.day
+                    w.post("Bonus goal complete: \(g.description).", kind: .good)
+                    if w.goalsMet, let m = w.medalIfWonNow(), m > (w.progress.medal ?? .bronze) {
+                        w.progress.medal = m
+                        w.post("Your \(s.name) medal is now \(m.name.lowercased())!", kind: .good)
+                    }
+                }
+            }
+        }
+        guard !w.goalsMet else { return }
+
+        for (i, g) in s.goals.enumerated() where w.progress.done[i] == nil {
+            var held = w.progress.held[i]
+            let complete = advance(g, held: &held, in: w)
+            w.progress.held[i] = held
+            if complete {
+                w.progress.done[i] = w.clock.day
+                var text = "Goal complete: \(g.description)."
+                if let r = g.reward, r > 0 {
+                    w.finance.record(.donations, r)   // also adds it to the cash
+                    text += " A proud donor sent $\(Int(r).formatted()) to celebrate."
+                }
+                w.post(text, kind: .good)
+            }
+        }
+        if s.goals.indices.allSatisfy({ w.progress.done[$0] != nil }) {
             w.goalsMet = true
-            w.post("Congratulations! You completed \(s.name). Keep building as long as you like.", kind: .good)
+            w.progress.wonDay = w.clock.day
+            let medal = w.medalIfWonNow() ?? .bronze
+            w.progress.medal = medal
+            var text = "Congratulations! You completed \(s.name) and earned a \(medal.name.lowercased()) medal."
+            if medal < .gold, !s.bonus.isEmpty {
+                text += medal == .bronze ? " Finish the bonus goals to raise it." : " Keep building as long as you like."
+            }
+            w.post(text, kind: .good)
             return
         }
         let debt = debtMonths(w)
@@ -229,9 +262,22 @@ final class GoalsSystem: GameSystem {
             w.post("The zoo has been in debt for \(debtMonthsToFail) months. Scenario failed.", kind: .bad)
             return
         }
-        if let deadline = s.deadlineDays, w.clock.day >= deadline {
+        if deadlinePassed {
             w.scenarioFailed = true
             w.post("Time's up! Not every goal for \(s.name) was met. Scenario failed.", kind: .bad)
         }
+    }
+
+    /// One daily step for a goal. Goals that must hold count up while met and restart when they slip.
+    /// Returns true when the goal is complete.
+    static func advance(_ g: ScenarioGoal, held: inout Double?, in w: GameWorld) -> Bool {
+        guard isMet(g, in: w) else {
+            if (held ?? 0) > 0 { held = 0 }
+            return false
+        }
+        let need = g.holdDays ?? 0
+        guard need > 0 else { return true }
+        held = (held ?? 0) + 1
+        return (held ?? 0) >= need
     }
 }

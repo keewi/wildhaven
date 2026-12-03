@@ -45,9 +45,12 @@ final class GameHost {
         lastSaved = Date()
         GameHost.current = self
         autosaveTimer?.invalidate()
+        CampaignStore.shared.record(world)
         autosaveTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-            guard let self, self.screen == .playing,
-                  Date().timeIntervalSince(self.lastSaved) >= Self.autosaveInterval else { return }
+            guard let self, self.screen == .playing, let world = self.engine?.world else { return }
+            // A medal is kept as soon as it's won, not only at the next save.
+            if CampaignStore.shared.record(world) { self.save(toast: nil) }
+            guard Date().timeIntervalSince(self.lastSaved) >= Self.autosaveInterval else { return }
             self.save(toast: "Autosaved")
         }
     }
@@ -75,6 +78,7 @@ final class GameHost {
         guard let world = engine?.world else { return }
         do {
             let info = try SaveGame.save(world)
+            CampaignStore.shared.record(world)
             lastSaved = Date()
             if let t = toast { session.showToast(t.isEmpty ? "Saved \u{201C}\(info.title)\u{201D}" : t) }
         } catch {
@@ -136,7 +140,11 @@ struct RootView: View {
                         HUDView(engine: engine, session: host.session, commands: controller,
                                 actions: HUDActions(save: { host.save() },
                                                     load: { host.load($0) },
-                                                    quitToMenu: { host.quitToMenu() }))
+                                                    quitToMenu: { host.quitToMenu() },
+                                                    startScenario: { s in
+                                                        host.save(toast: nil)
+                                                        host.newGame(s, name: "")
+                                                    }))
                     }
                 }
             }

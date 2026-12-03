@@ -198,31 +198,41 @@ enum WorldQuery {
         var fraction: Double
         var currentText: String
         var targetText: String
-        var met: Bool { fraction >= 1 }
+        /// Completed (it stays done even if the value later drops).
+        var done: Bool
+        /// Days held so far, for goals that must hold.
+        var heldDays: Double
+        var met: Bool { done }
     }
 
-    static func progress(_ goal: ScenarioGoal, world: GameWorld) -> GoalProgress {
-        let current: Double
+    /// Progress on main goal `index` (or bonus goal when `bonus`).
+    static func progress(_ goal: ScenarioGoal, index: Int, bonus: Bool = false, world: GameWorld) -> GoalProgress {
+        let current = world.goalValue(goal.kind)
         let cur: String, tgt: String
         switch goal.kind {
         case .zooRating:
-            current = world.zooRating
             cur = "\(Int(current.rounded(.down)))"; tgt = "\(Int(goal.target))"
-        case .guestsInZoo:
-            current = Double(world.activeGuests.count)
-            cur = Fmt.int(current); tgt = Fmt.int(goal.target)
-        case .cash:
-            current = world.finance.cash
+        case .cash, .monthlyProfit, .standSales:
             cur = Fmt.money(current); tgt = Fmt.money(goal.target)
-        case .speciesCount:
-            current = Double(world.exhibitedSpecies.count)
-            cur = "\(Int(current))"; tgt = "\(Int(goal.target))"
         case .animalHappiness:
-            current = world.averageAnimalHappiness * 100
             cur = "\(Int(current.rounded(.down)))%"; tgt = "\(Int(goal.target))%"
+        case .guestsInZoo, .speciesCount, .totalVisitors, .babiesBorn, .animalCount:
+            cur = Fmt.int(current); tgt = Fmt.int(goal.target)
         }
-        let frac = goal.target > 0 ? max(0, min(1, current / goal.target)) : 1
-        return GoalProgress(goal: goal, current: current, fraction: frac, currentText: cur, targetText: tgt)
+        let p = world.progress
+        let done = (bonus ? p.bonusDone[index] : p.done[index]) != nil
+        let held = (bonus ? p.bonusHeld[index] : p.held[index]) ?? 0
+        var frac = goal.target > 0 ? max(0, min(1, current / goal.target)) : 1
+        if let h = goal.holdDays, h > 0, frac >= 1 { frac = 0.9 + 0.1 * min(1, held / h) }
+        if done { frac = 1 }
+        return GoalProgress(goal: goal, current: current, fraction: frac, currentText: cur, targetText: tgt,
+                            done: done, heldDays: held)
+    }
+
+    /// Back-compat: progress for a main goal found by value.
+    static func progress(_ goal: ScenarioGoal, world: GameWorld) -> GoalProgress {
+        let i = world.scenario.goals.firstIndex(of: goal) ?? -1
+        return progress(goal, index: i, world: world)
     }
 
     static func allowedSpecies(_ world: GameWorld) -> [SpeciesDef] {

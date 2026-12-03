@@ -8,12 +8,18 @@ public struct MainMenuView: View {
     let onLoad: (URL) -> Void
     @State private var saves: [SaveInfo]
     @State private var zooName = ""
+    @State private var unlockAll = CampaignStore.shared.data.unlockAll
     @FocusState private var naming: Bool
 
     public init(onNewGame: @escaping (ScenarioDef, String) -> Void, onLoad: @escaping (URL) -> Void) {
         self.onNewGame = onNewGame
         self.onLoad = onLoad
-        _saves = State(initialValue: SaveGame.listSaves())
+        let list = SaveGame.listSaves()
+        _saves = State(initialValue: list)
+        // Scenarios you already have a zoo in stay open, whatever the campaign order says.
+        for info in list {
+            if let s = ScenarioCatalog.all.first(where: { $0.name == info.scenarioName }) { CampaignStore.shared.markStarted(s.id) }
+        }
     }
 
     public var body: some View {
@@ -40,6 +46,7 @@ public struct MainMenuView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 10) {
                         Text("Start a new zoo").hudText(15, weight: .bold).foregroundStyle(Theme.inkSoft)
+                        CampaignTally()
                         Spacer()
                         TextField("Name your zoo (optional)", text: $zooName)
                             .textFieldStyle(.roundedBorder)
@@ -50,9 +57,18 @@ public struct MainMenuView: View {
                     // Five or more cards don't fit the 748pt window beside the saves list, so the cards scroll.
                     HUDScroll(maxHeight: saves.isEmpty ? 540 : 372) {
                         VStack(alignment: .leading, spacing: 12) {
+                            let store = CampaignStore.shared
                             ForEach(Array(ScenarioCatalog.all.enumerated()), id: \.element.id) { i, s in
-                                ScenarioCard(scenario: s, index: i + 1, shortcutEnabled: !naming) { onNewGame(s, zooName) }
+                                let open = unlockAll || store.isUnlocked(s)
+                                ScenarioCard(scenario: s, index: i + 1, shortcutEnabled: !naming && open,
+                                             medal: store.medal(s.id), locked: !open,
+                                             isNext: store.nextUp?.id == s.id) { onNewGame(s, zooName) }
                             }
+                            Toggle(isOn: Binding(get: { unlockAll }, set: { unlockAll = $0; CampaignStore.shared.setUnlockAll($0) })) {
+                                Text("Unlock every scenario (skip the campaign order)").hudText(11.5).foregroundStyle(Theme.inkSoft)
+                            }
+                            .toggleStyle(.checkbox)
+                            .padding(.leading, 4)
                         }
                         .padding(.leading, 6).padding(.trailing, 2).padding(.vertical, 6)
                     }
@@ -87,6 +103,22 @@ public struct MainMenuView: View {
         .fontDesign(.rounded)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { saves = SaveGame.listSaves() }
+    }
+}
+
+/// "3 / 7 medals" next to the scenario list heading.
+private struct CampaignTally: View {
+    var body: some View {
+        let total = ScenarioCatalog.campaign.count
+        let store = CampaignStore.shared
+        let n = ScenarioCatalog.campaign.filter { store.medal($0.id) != nil }.count
+        HStack(spacing: 4) {
+            MedalBadge(medal: .gold, size: 13, dimmed: n == 0)
+            Text("\(n) / \(total) medals").hudText(11, weight: .semibold).foregroundStyle(Theme.inkSoft)
+        }
+        .padding(.horizontal, 7).padding(.vertical, 3)
+        .background(Capsule().fill(Theme.well.opacity(0.6)))
+        .help("Campaign medals won")
     }
 }
 
@@ -207,6 +239,9 @@ private struct ScenarioCard: View {
     let index: Int
     /// Off while the zoo-name field is being typed in, so "1" types a 1 instead of starting a game.
     var shortcutEnabled = true
+    var medal: Medal? = nil
+    var locked = false
+    var isNext = false
     let action: () -> Void
     @State private var hovered = false
 
@@ -215,7 +250,26 @@ private struct ScenarioCard: View {
         Button(action: action) {
             HStack(alignment: .top, spacing: 14) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(s.name).hudText(17, weight: .heavy)
+                    HStack(spacing: 7) {
+                        if let step = s.campaignStep {
+                            Text("\(step)").font(.system(size: 11, weight: .heavy, design: .rounded))
+                                .foregroundStyle(Theme.creamLit)
+                                .frame(width: 19, height: 19)
+                                .background(Circle().fill(locked ? Theme.inkFaint : Theme.leafDark))
+                        }
+                        Text(s.name).hudText(17, weight: .heavy)
+                        if let medal { MedalBadge(medal: medal, size: 18).help("\(medal.name) medal") }
+                        if isNext && medal == nil && !locked {
+                            Text("Up next").font(.system(size: 10, weight: .bold, design: .rounded))
+                                .foregroundStyle(Theme.leafDark)
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(Capsule().fill(Theme.leafLight))
+                        }
+                    }
+                    if locked, let prev = ScenarioCatalog.campaign.first(where: { $0.campaignStep == (s.campaignStep ?? 0) - 1 }) {
+                        Label("Win a medal in \(prev.name) to unlock", systemImage: "lock.fill")
+                            .hudText(11.5, weight: .semibold).foregroundStyle(Theme.clay)
+                    }
                     Text(s.blurb).hudText(12).foregroundStyle(Theme.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
@@ -243,6 +297,13 @@ private struct ScenarioCard: View {
                                 Text(g.description).hudText(11).fixedSize(horizontal: false, vertical: true)
                             }
                         }
+                        if !s.bonus.isEmpty {
+                            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                                Image(systemName: "star.fill").font(.system(size: 8)).foregroundStyle(Theme.inkFaint)
+                                Text("+\(s.bonus.count) bonus goal\(s.bonus.count == 1 ? "" : "s") for silver and gold")
+                                    .hudText(10.5).foregroundStyle(Theme.inkFaint).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
                     }
                 }
                 .frame(width: 180, alignment: .leading)
@@ -266,7 +327,9 @@ private struct ScenarioCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hovered = $0 }
+        .disabled(locked)
+        .opacity(locked ? 0.62 : 1)
+        .onHover { hovered = $0 && !locked }
         .animation(.easeOut(duration: 0.14), value: hovered)
         .keyboardShortcut(shortcutEnabled ? KeyboardShortcut(KeyEquivalent(Character("\(index)")), modifiers: []) : nil)
         .help("Start \(s.name) (\(index))")

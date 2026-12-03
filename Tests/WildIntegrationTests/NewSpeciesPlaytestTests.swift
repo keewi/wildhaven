@@ -14,8 +14,10 @@ final class NewSpeciesPlaytestTests: XCTestCase {
     func testPolarBear() { playtest("polarBear") }
 
     func testScenariosIncludeNewSpecies() {
-        XCTAssertEqual(ScenarioCatalog.all.count, 5)
-        XCTAssertEqual(Array(ScenarioCatalog.all.prefix(3).map(\.id)), ["firstSteps", "savannaDreams", "sandbox"])
+        XCTAssertEqual(ScenarioCatalog.all.count, 8)
+        XCTAssertEqual(ScenarioCatalog.campaign.map(\.id),
+                       ["firstSteps", "savannaDreams", "riverbank", "iceAndOutback", "feastAndFun", "happyHerds", "grandZoo"])
+        XCTAssertEqual(ScenarioCatalog.all.last?.id, "sandbox")
         for s in ScenarioCatalog.all {
             for sp in s.allowedSpecies { XCTAssertNotNil(SpeciesCatalog.def(sp), "\(s.id) lists unknown species \(sp)") }
             let w = ScenarioFactory.make(s, seed: 3)

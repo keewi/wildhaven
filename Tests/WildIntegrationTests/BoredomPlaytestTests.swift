@@ -71,6 +71,7 @@ final class BoredomPlaytestTests: XCTestCase {
         let meh = run("elephant", toys: ["scratchPost"], days: 15)   // "likes"; elephants aren't fussy
         let penguinMeh = run("penguin", toys: ["mudWallow"], days: 15)
         let penguinLoved = run("penguin", toys: ["iceBlock"], days: 15)
+        XCTAssertGreaterThan(loved.avgFun, meh.avgFun + 0.12, "a loved toy clearly beats one they merely like")
         print("BOREDOM elephant wallow \(loved.avgFun) post \(meh.avgFun); penguin wallow \(penguinMeh.avgFun) ice \(penguinLoved.avgFun)")
         XCTAssertGreaterThan(penguinLoved.avgFun, penguinMeh.avgFun + 0.25)
         XCTAssertTrue(penguinMeh.world.enclosures[penguinMeh.encId]!.issues.contains { $0.contains("don't care for") })

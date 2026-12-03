@@ -313,7 +313,7 @@ private struct Palette: View {
                 .buttonStyle(.hud(.ghost))
                 .help("Close (Esc)")
             }
-            SideScroller(contentWidth: stripWidth, width: min(stripWidth, 900)) {
+            SideScroller(session: env.session, contentWidth: stripWidth, width: min(stripWidth, 900)) {
                 HStack(alignment: .top, spacing: 6) {
                     ForEach(items) { item in
                         PaletteCard(item: item, wide: wide, active: env.session.tool == item.tool,
@@ -344,12 +344,14 @@ private struct Palette: View {
 /// arrow buttons that appear at whichever end has more to show. SwiftUI's horizontal ScrollView ignores a
 /// plain mouse wheel on macOS, so the palettes do their own scrolling.
 struct SideScroller<Content: View>: View {
+    let session: SessionState
     let contentWidth: CGFloat
     let width: CGFloat
     @ViewBuilder var content: Content
     @State private var offset: CGFloat = 0
     @State private var monitor: Any?
-    @State private var hovering = false
+    /// The strip's frame in window coordinates (top-left origin), to tell whether the wheel is over it.
+    @State private var frame: CGRect = .zero
 
     private var maxOffset: CGFloat { max(0, contentWidth - width) }
 
@@ -362,10 +364,12 @@ struct SideScroller<Content: View>: View {
             .clipped()
             .overlay(alignment: .leading) { if o > 0.5 { arrow(-1) } }
             .overlay(alignment: .trailing) { if o < maxOffset - 0.5 { arrow(1) } }
-            .onHover { inside in
-                hovering = inside
-                inside ? install() : remove()
-            }
+            .background(GeometryReader { g in
+                Color.clear
+                    .onAppear { setFrame(g.frame(in: .global)) }
+                    .onChange(of: g.frame(in: .global)) { _, f in setFrame(f) }
+            })
+            .onAppear { install() }
             .onDisappear { remove() }
             .animation(.easeOut(duration: 0.18), value: offset)
     }
@@ -386,9 +390,12 @@ struct SideScroller<Content: View>: View {
     }
 
     private func install() {
-        guard monitor == nil, maxOffset > 0 else { return }
+        guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { e in
-            guard hovering else { return e }
+            guard maxOffset > 0, let content = e.window?.contentView else { return e }
+            let p = e.locationInWindow
+            let point = CGPoint(x: p.x, y: content.bounds.height - p.y)
+            guard frame.insetBy(dx: -4, dy: -8).contains(point) else { return e }
             // Sideways swipes scroll directly; a plain wheel's up/down turns into left/right.
             let dx = abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) ? -e.scrollingDeltaX : -e.scrollingDeltaY
             let step = e.hasPreciseScrollingDeltas ? dx : dx * 12
@@ -399,9 +406,15 @@ struct SideScroller<Content: View>: View {
         }
     }
 
+    private func setFrame(_ f: CGRect) {
+        frame = f
+        session.hudScrollAreas["palette"] = f.insetBy(dx: -4, dy: -8)
+    }
+
     private func remove() {
         if let m = monitor { NSEvent.removeMonitor(m) }
         monitor = nil
+        session.hudScrollAreas["palette"] = nil
     }
 }
 

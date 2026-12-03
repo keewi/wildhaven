@@ -258,6 +258,13 @@ public final class GameScene: SKScene {
         return hit === view || hit.isDescendant(of: view)
     }
 
+    /// A HUD strip (e.g. a build palette) that scrolls itself is under the cursor.
+    private func isOverScrollingHUD(_ e: NSEvent) -> Bool {
+        guard let content = e.window?.contentView else { return false }
+        let p = CGPoint(x: e.locationInWindow.x, y: content.bounds.height - e.locationInWindow.y)
+        return session.hudScrollAreas.values.contains { $0.contains(p) }
+    }
+
     private func handlePointer(_ e: NSEvent) -> Bool {
         switch e.type {
         case .rightMouseDown, .otherMouseDown:
@@ -273,7 +280,7 @@ public final class GameScene: SKScene {
             isPanDragging = false
             return true
         case .scrollWheel:
-            guard isOverMap(e) else { return false }
+            guard isOverMap(e), !isOverScrollingHUD(e) else { return false }
             handleScroll(e)
             return true
         case .magnify:

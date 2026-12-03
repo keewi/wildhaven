@@ -16,28 +16,28 @@ struct StatsBar: View {
                 Text(Fmt.money(cash))
                     .hudText(14, weight: .bold)
                     .foregroundStyle(cash < 0 ? Theme.clay : Theme.ink)
-                    .monospacedDigit()
+                    .monospacedDigit().fixedSize()
             }
             divider
             Stat(icon: .calendar, tint: Theme.inkSoft, help: "Date") {
-                Text(w.clock.displayDate).hudText(12.5, weight: .medium).monospacedDigit()
+                Text(w.clock.displayDate).hudText(12.5, weight: .medium).monospacedDigit().fixedSize()
             }
             divider
             Stat(icon: .rating, tint: Theme.sun, help: "Zoo rating: \(Int(w.zooRating)) out of 100") {
                 HStack(spacing: 6) {
                     MeterBar(value: w.zooRating / 100, color: Theme.sun, height: 6).frame(width: 46)
-                    Text("\(Int(w.zooRating.rounded()))").hudText(12.5, weight: .bold).monospacedDigit()
+                    Text("\(Int(w.zooRating.rounded()))").hudText(12.5, weight: .bold).monospacedDigit().fixedSize()
                 }
             }
             divider
             Stat(icon: .guests, tint: Theme.sky, help: "Guests in the zoo (\(Fmt.int(w.totalVisitors)) visitors so far)") {
-                Text(Fmt.int(w.activeGuests.count)).hudText(12.5, weight: .bold).monospacedDigit()
+                Text(Fmt.int(w.activeGuests.count)).hudText(12.5, weight: .bold).monospacedDigit().fixedSize()
             }
             divider
             let happy = w.averageAnimalHappiness
             Stat(icon: .animalHappiness, tint: w.animals.isEmpty ? Theme.inkFaint : Theme.meter(happy),
                  help: "Average animal happiness") {
-                Text(w.animals.isEmpty ? "–" : Fmt.percent(happy)).hudText(12.5, weight: .bold).monospacedDigit()
+                Text(w.animals.isEmpty ? "–" : Fmt.percent(happy)).hudText(12.5, weight: .bold).monospacedDigit().fixedSize()
             }
         }
         .padding(.horizontal, 14)

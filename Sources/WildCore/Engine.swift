@@ -116,6 +116,8 @@ public final class SessionState {
     public var previewCost: Double?
     /// Quarter turns applied to the next rotatable object placed (R turns it).
     public var placementRotation = 0
+    /// HUD areas that scroll themselves (window coordinates, top-left origin): the map ignores wheel events there.
+    @ObservationIgnored public var hudScrollAreas: [String: CGRect] = [:]
     /// Request the camera to centre on a tile (set by UI, consumed by the renderer).
     public var cameraFocusRequest: TilePos?
     public var showGrid: Bool = false

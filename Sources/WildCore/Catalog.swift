@@ -163,11 +163,11 @@ public enum ObjectCatalog {
         // Animal facilities
         ObjectDef(id: "shelter", name: "Animal shelter", category: .shelter, cost: 600, upkeepPerMonth: 25, appeal: 0.05),
         ObjectDef(id: "rockCave", name: "Rock cave", category: .shelter, cost: 800, upkeepPerMonth: 25, appeal: 0.1),
-        ObjectDef(id: "logToy", name: "Log pile", category: .enrichment, cost: 250, appeal: 0.05),
         ObjectDef(id: "hayRack", name: "Hay rack", category: .feeder, cost: 200, upkeepPerMonth: 10, appeal: 0.02),
         ObjectDef(id: "meatTray", name: "Meat tray", category: .feeder, cost: 250, upkeepPerMonth: 10, appeal: 0.02),
         ObjectDef(id: "fishBucket", name: "Fish bucket", category: .feeder, cost: 150, upkeepPerMonth: 10, appeal: 0.02),
         ObjectDef(id: "waterTrough", name: "Water trough", category: .waterTrough, cost: 180, upkeepPerMonth: 10, appeal: 0.02),
+        ObjectDef(id: "logToy", name: "Log pile", category: .enrichment, cost: 250, appeal: 0.05),
         ObjectDef(id: "ballToy", name: "Big ball", category: .enrichment, cost: 300, appeal: 0.08),
         ObjectDef(id: "scratchPost", name: "Scratching post", category: .enrichment, cost: 280, appeal: 0.05),
         ObjectDef(id: "leafFeeder", name: "Leaf feeder", category: .enrichment, cost: 350, upkeepPerMonth: 10, appeal: 0.08),

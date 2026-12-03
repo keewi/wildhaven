@@ -7,11 +7,11 @@ import WildPeople
 /// Goals stay done once met, held goals must hold, rewards pay out, bonus goals and par time set the medal,
 /// and the campaign unlocks in order.
 final class CampaignTests: XCTestCase {
-    private func world(_ goals: [ScenarioGoal], bonus: [ScenarioGoal] = [], par: Double? = nil) -> GameWorld {
+    private func world(_ goals: [ScenarioGoal], bonus: [ScenarioGoal] = [], gold: [ScenarioGoal] = []) -> GameWorld {
         var def = ScenarioCatalog.def("firstSteps")!
         def.goals = goals
         def.bonusGoals = bonus
-        def.parDays = par
+        def.goldGoals = gold
         def.deadlineDays = 360
         return ScenarioFactory.make(def, seed: 4)
     }
@@ -64,13 +64,15 @@ final class CampaignTests: XCTestCase {
     }
 
     func testMedals() {
-        // Gold: bonus done and finished within par.
-        let g = world([ScenarioGoal(.totalVisitors, 10)], bonus: [ScenarioGoal(.babiesBorn, 1)], par: 100)
+        // Every tier done at once: gold straight away.
+        let g = world([ScenarioGoal(.totalVisitors, 10)], bonus: [ScenarioGoal(.babiesBorn, 1)], gold: [ScenarioGoal(.cash, 1)])
         g.progress.babiesBorn = 1; g.totalVisitors = 10
         day(g, 50)
         XCTAssertEqual(g.progress.medal, .gold)
-        // Bronze at the win, raised to silver when the bonus lands after par.
-        let s = world([ScenarioGoal(.totalVisitors, 10)], bonus: [ScenarioGoal(.babiesBorn, 1)], par: 100)
+        XCTAssertTrue(g.messages.contains { $0.text.hasPrefix("Gold goal complete") })
+        // Bronze at the win, then silver, then gold as each tier lands (no date involved).
+        let s = world([ScenarioGoal(.totalVisitors, 10)], bonus: [ScenarioGoal(.babiesBorn, 1)],
+                      gold: [ScenarioGoal(.totalVisitors, 50)])
         s.totalVisitors = 10
         day(s, 50)
         XCTAssertEqual(s.progress.medal, .bronze)
@@ -78,6 +80,32 @@ final class CampaignTests: XCTestCase {
         day(s, 150)
         XCTAssertEqual(s.progress.medal, .silver)
         XCTAssertTrue(s.messages.contains { $0.text.contains("medal is now silver") })
+        s.totalVisitors = 60
+        day(s, 300)
+        XCTAssertEqual(s.progress.medal, .gold, "gold comes from its own goals, however late")
+        // Gold goals done before silver: still silver-gated.
+        let x = world([ScenarioGoal(.totalVisitors, 10)], bonus: [ScenarioGoal(.babiesBorn, 1)],
+                      gold: [ScenarioGoal(.totalVisitors, 20)])
+        x.totalVisitors = 30
+        day(x, 10)
+        XCTAssertNotNil(x.progress.goldDone[0])
+        XCTAssertEqual(x.progress.medal, .bronze)
+        x.progress.babiesBorn = 1
+        day(x, 11)
+        XCTAssertEqual(x.progress.medal, .gold)
+    }
+
+    /// A gold medal won under the old "finish by a date" rule keeps its gold goals ticked.
+    func testOldGoldKeepsGoldGoals() throws {
+        var old = ScenarioCatalog.def("firstSteps")!
+        old.goldGoals = nil
+        let w = ScenarioFactory.make(old, seed: 2)
+        w.goalsMet = true
+        w.progress.medal = .gold
+        let back = try JSONDecoder().decode(GameWorld.self, from: JSONEncoder().encode(w))
+        XCTAssertEqual(back.scenario.gold.count, ScenarioCatalog.def("firstSteps")!.gold.count)
+        XCTAssertTrue(back.tierComplete(.gold))
+        XCTAssertEqual(back.progress.medal, .gold)
     }
 
     func testNewGoalKindsMeasure() {
@@ -92,7 +120,7 @@ final class CampaignTests: XCTestCase {
 
     func testOldSavesPickUpCampaignInfo() throws {
         var old = ScenarioCatalog.def("savannaDreams")!
-        old.campaignStep = nil; old.bonusGoals = nil; old.parDays = nil
+        old.campaignStep = nil; old.bonusGoals = nil; old.goldGoals = nil
         let w = ScenarioFactory.make(old, seed: 2)
         w.goalsMet = true
         let data = try JSONEncoder().encode(w)
@@ -133,9 +161,8 @@ final class CampaignTests: XCTestCase {
         for s in ScenarioCatalog.campaign {
             let w = ScenarioFactory.make(s, seed: 9)
             XCTAssertEqual(w.width, s.mapWidth, s.id)
-            XCTAssertNotNil(s.parDays, s.id)
-            XCTAssertLessThan(s.parDays!, s.deadlineDays!, s.id)
-            XCTAssertFalse(s.bonus.isEmpty, s.id)
+            XCTAssertFalse(s.silver.isEmpty, s.id)
+            XCTAssertFalse(s.gold.isEmpty, s.id)
         }
     }
 }

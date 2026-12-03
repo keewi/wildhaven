@@ -11,9 +11,9 @@ struct GoalsTracker: View {
         let w = env.world
         let s = w.scenario
         if !s.goals.isEmpty {
-            let main = s.goals.enumerated().map { WorldQuery.progress($0.element, index: $0.offset, world: w) }
-            let bonus = s.bonus.enumerated().map { WorldQuery.progress($0.element, index: $0.offset, bonus: true, world: w) }
-            let done = main.filter(\.done).count
+            let tiers = GoalTier.allCases.map { t in
+                (t, s.goals(t).enumerated().map { WorldQuery.progress($0.element, index: $0.offset, tier: t, world: w) })
+            }.filter { !$0.1.isEmpty }
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 6) {
                     Button { collapsed.toggle() } label: {
@@ -26,13 +26,13 @@ struct GoalsTracker: View {
                                 Image(systemName: "flag.fill").font(.system(size: 11)).foregroundStyle(Theme.clay)
                             }
                             Text("Goals").hudText(12.5, weight: .bold)
-                            Text("\(done)/\(main.count)").hudText(10.5).foregroundStyle(Theme.inkFaint).monospacedDigit()
-                            if !bonus.isEmpty {
+                            ForEach(tiers, id: \.0) { t, ps in
                                 HStack(spacing: 2) {
-                                    Image(systemName: "star.fill").font(.system(size: 8))
-                                    Text("\(bonus.filter(\.done).count)/\(bonus.count)").monospacedDigit()
+                                    MedalBadge(medal: t.medal, size: 9, dimmed: !ps.allSatisfy(\.done))
+                                    Text("\(ps.filter(\.done).count)/\(ps.count)").monospacedDigit()
                                 }
-                                .hudText(10.5).foregroundStyle(Theme.sun)
+                                .hudText(10.5).foregroundStyle(Theme.inkFaint)
+                                .help("\(t.name) goals done")
                             }
                             Spacer(minLength: 4)
                             timeLeft(w)
@@ -48,8 +48,9 @@ struct GoalsTracker: View {
                     .help("Open the goals panel (G)")
                 }
                 if !collapsed {
-                    ForEach(Array(main.enumerated()), id: \.offset) { _, p in row(p, star: false) }
-                    ForEach(Array(bonus.enumerated()), id: \.offset) { _, p in row(p, star: true) }
+                    ForEach(tiers, id: \.0) { t, ps in
+                        ForEach(Array(ps.enumerated()), id: \.offset) { _, p in row(p, tier: t) }
+                    }
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 9)
@@ -58,12 +59,14 @@ struct GoalsTracker: View {
         }
     }
 
-    private func row(_ p: WorldQuery.GoalProgress, star: Bool) -> some View {
+    private func row(_ p: WorldQuery.GoalProgress, tier: GoalTier) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                Image(systemName: p.done ? "checkmark.circle.fill" : star ? "star" : "circle")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(p.done ? Theme.leaf : star ? Theme.sun : Theme.inkFaint)
+                if p.done {
+                    Image(systemName: "checkmark.circle.fill").font(.system(size: 10.5)).foregroundStyle(Theme.leaf)
+                } else {
+                    MedalBadge(medal: tier.medal, size: 11).help("Counts toward \(tier.name.lowercased())")
+                }
                 Text(Self.short(p.goal)).hudText(11.5, weight: .semibold)
                     .foregroundStyle(p.done ? Theme.inkFaint : Theme.ink)
                     .lineLimit(1)
@@ -73,7 +76,7 @@ struct GoalsTracker: View {
                     .lineLimit(1)
             }
             if !p.done {
-                MeterBar(value: p.fraction, color: star ? Theme.sky : Theme.sun, height: 4).padding(.leading, 17)
+                MeterBar(value: p.fraction, color: tier == .bronze ? Theme.sun : Theme.sky, height: 4).padding(.leading, 17)
             }
         }
     }

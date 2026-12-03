@@ -298,7 +298,7 @@ private struct ScenarioCard: View {
                         Text("Build freely").hudText(11).foregroundStyle(Theme.inkFaint)
                     } else {
                         Text("Goals").hudText(10.5, weight: .bold).foregroundStyle(Theme.inkFaint)
-                        // A medal means every goal was met; silver and gold also mean the bonus goals were.
+                        // A medal means every bronze goal was met; silver and gold also mean those tiers' goals were.
                         let won = medal != nil
                         ForEach(Array(s.goals.enumerated()), id: \.offset) { _, g in
                             HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -311,33 +311,20 @@ private struct ScenarioCard: View {
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
-                        if !s.bonus.isEmpty {
-                            let bonusDone = (medal ?? .bronze) >= .silver
+                        ForEach([GoalTier.silver, .gold].filter { !s.goals($0).isEmpty }, id: \.self) { t in
+                            let n = s.goals(t).count
+                            let got = (medal ?? .bronze) >= t.medal && medal != nil
                             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                                if bonusDone {
+                                if got {
                                     Image(systemName: "checkmark.circle.fill").font(.system(size: 9)).foregroundStyle(Theme.leaf)
                                 } else {
-                                    Image(systemName: "star.fill").font(.system(size: 8)).foregroundStyle(won ? Theme.sun : Theme.inkFaint)
+                                    MedalBadge(medal: t.medal, size: 9, dimmed: !won)
                                 }
-                                Text(bonusDone ? "\(s.bonus.count == 1 ? "Bonus goal" : "All \(s.bonus.count) bonus goals") done"
-                                         : won ? "Finish the \(s.bonus.count == 1 ? "bonus goal" : "\(s.bonus.count) bonus goals") for silver"
-                                         : "+\(s.bonus.count) bonus goal\(s.bonus.count == 1 ? "" : "s") for silver and gold")
-                                    .hudText(10.5).foregroundStyle(bonusDone ? Theme.inkSoft : Theme.inkFaint)
+                                Text(got ? "\(t.name) goals done" : "+\(n) \(t.name.lowercased()) goal\(n == 1 ? "" : "s")")
+                                    .hudText(10.5).foregroundStyle(got ? Theme.inkSoft : Theme.inkFaint)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
-                            if let par = s.parDays, medal == .silver || medal == .gold {
-                                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                                    if medal == .gold {
-                                        Image(systemName: "checkmark.circle.fill").font(.system(size: 9)).foregroundStyle(Theme.leaf)
-                                    } else {
-                                        Image(systemName: "hourglass").font(.system(size: 8)).foregroundStyle(Theme.sun)
-                                    }
-                                    Text(medal == .gold ? "Finished within \(Int(par)) days"
-                                                        : "Do it all within \(Int(par)) days for gold")
-                                        .hudText(10.5).foregroundStyle(medal == .gold ? Theme.inkSoft : Theme.inkFaint)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                            }
+                            .help(s.goals(t).map(\.description).joined(separator: "\n"))
                         }
                     }
                 }

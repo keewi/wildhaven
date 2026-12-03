@@ -5,13 +5,15 @@ import WildCore
 struct GoalTally: Equatable {
     var scenarioId: String
     var done: Set<Int>
-    var bonus: Set<Int>
+    var silver: Set<Int>
+    var gold: Set<Int>
     var medal: Int
 
     init(_ w: GameWorld) {
         scenarioId = w.scenario.id
         done = Set(w.progress.done.keys)
-        bonus = Set(w.progress.bonusDone.keys)
+        silver = Set(w.progress.bonusDone.keys)
+        gold = Set(w.progress.goldDone.keys)
         medal = w.progress.medal?.rawValue ?? 0
     }
 }
@@ -22,18 +24,22 @@ struct Celebration: Equatable, Identifiable {
     var title: String
     var detail: String
     var medal: Medal?
-    var bonus: Bool
+    var tier: GoalTier
 
     /// The celebration for a tally change, if any. A medal upgrade after the win re-opens the banner instead.
     static func make(from old: GoalTally, to new: GoalTally, world w: GameWorld) -> Celebration? {
         guard old.scenarioId == new.scenarioId else { return nil }
         let s = w.scenario
-        if let i = new.bonus.subtracting(old.bonus).sorted().first, i < s.bonus.count {
+        for (tier, was, now) in [(GoalTier.gold, old.gold, new.gold), (.silver, old.silver, new.silver)] {
+            guard let i = now.subtracting(was).sorted().first, i < s.goals(tier).count else { continue }
             let medal = new.medal > old.medal ? Medal(rawValue: new.medal) : nil
-            var detail = s.bonus[i].description
+            var detail = s.goals(tier)[i].description
+            let left = s.goals(tier).count - now.count
             if let m = medal { detail += ". Your medal is now \(m.name.lowercased())!" }
-            else if !w.goalsMet { detail += ". It counts toward silver once the main goals are done." }
-            return Celebration(title: "Bonus goal complete!", detail: detail, medal: medal, bonus: true)
+            else if left > 0 { detail += left == 1 ? ". One more for \(tier.name.lowercased())." : ". \(left) more for \(tier.name.lowercased())." }
+            else if !w.goalsMet { detail += ". It counts once the bronze goals are done." }
+            else if tier == .gold { detail += ". Finish the silver goals to claim gold." }
+            return Celebration(title: "\(tier.name) goal complete!", detail: detail, medal: medal ?? tier.medal, tier: tier)
         }
         // Finishing the last main goal shows the win banner, so only celebrate the ones before it.
         if !w.goalsMet, let i = new.done.subtracting(old.done).sorted().first, i < s.goals.count {
@@ -42,7 +48,7 @@ struct Celebration: Equatable, Identifiable {
             if let r = g.reward, r > 0 { detail += ". A donor sent $\(Int(r).formatted())." }
             let left = s.goals.count - new.done.count
             detail += left == 1 ? " One goal to go!" : " \(left) goals to go."
-            return Celebration(title: "Goal complete!", detail: detail, medal: nil, bonus: false)
+            return Celebration(title: "Goal complete!", detail: detail, medal: nil, tier: .bronze)
         }
         return nil
     }
@@ -56,9 +62,9 @@ struct CelebrationCard: View {
             if let m = c.medal {
                 MedalBadge(medal: m, size: 30)
             } else {
-                Image(systemName: c.bonus ? "star.circle.fill" : "checkmark.seal.fill")
+                Image(systemName: "checkmark.seal.fill")
                     .font(.system(size: 28, weight: .semibold))
-                    .foregroundStyle(c.bonus ? Theme.sun : Theme.leaf)
+                    .foregroundStyle(Theme.leaf)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(c.title).hudText(16, weight: .heavy)

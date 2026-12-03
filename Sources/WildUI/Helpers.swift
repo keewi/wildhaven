@@ -205,8 +205,8 @@ enum WorldQuery {
         var met: Bool { done }
     }
 
-    /// Progress on main goal `index` (or bonus goal when `bonus`).
-    static func progress(_ goal: ScenarioGoal, index: Int, bonus: Bool = false, world: GameWorld) -> GoalProgress {
+    /// Progress on goal `index` of a tier (bronze = the main goals).
+    static func progress(_ goal: ScenarioGoal, index: Int, tier: GoalTier = .bronze, world: GameWorld) -> GoalProgress {
         let current = world.goalValue(goal.kind)
         let cur: String, tgt: String
         switch goal.kind {
@@ -220,8 +220,8 @@ enum WorldQuery {
             cur = Fmt.int(current); tgt = Fmt.int(goal.target)
         }
         let p = world.progress
-        let done = (bonus ? p.bonusDone[index] : p.done[index]) != nil
-        let held = (bonus ? p.bonusHeld[index] : p.held[index]) ?? 0
+        let done = p.done(tier)[index] != nil
+        let held = p.held(tier)[index] ?? 0
         var frac = goal.target > 0 ? max(0, min(1, current / goal.target)) : 1
         if let h = goal.holdDays, h > 0, frac >= 1 { frac = 0.9 + 0.1 * min(1, held / h) }
         if done { frac = 1 }

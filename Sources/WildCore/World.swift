@@ -90,9 +90,15 @@ public final class GameWorld: Codable {
         if let current = ScenarioCatalog.def(scenario.id), scenario.campaignStep == nil {
             scenario.campaignStep = current.campaignStep
             scenario.bonusGoals = current.bonusGoals
-            scenario.parDays = current.parDays
             for (i, g) in current.goals.enumerated() where i < scenario.goals.count && scenario.goals[i].kind == g.kind {
                 scenario.goals[i].reward = g.reward
+            }
+        }
+        // Gold used to mean "finish by a date"; it now has goals of its own. A gold medal already won keeps them done.
+        if let current = ScenarioCatalog.def(scenario.id), scenario.goldGoals == nil, current.goldGoals != nil {
+            scenario.goldGoals = current.goldGoals
+            if progress.medal == .gold {
+                for i in scenario.gold.indices { progress.goldDone[i] = clock.day }
             }
         }
         if goalsMet && progress.done.count < scenario.goals.count {
@@ -375,14 +381,53 @@ public struct ScenarioProgress: Codable, Sendable, Hashable {
     /// Goal index → days it has stayed met so far (for goals that must hold).
     public var held: [Int: Double] = [:]
     public var bonusHeld: [Int: Double] = [:]
+    public var goldDone: [Int: Double] = [:]
+    public var goldHeld: [Int: Double] = [:]
     public var babiesBorn = 0
     public var wonDay: Double?
     public var medal: Medal?
 
     public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        done = try c.decodeIfPresent([Int: Double].self, forKey: .done) ?? [:]
+        bonusDone = try c.decodeIfPresent([Int: Double].self, forKey: .bonusDone) ?? [:]
+        held = try c.decodeIfPresent([Int: Double].self, forKey: .held) ?? [:]
+        bonusHeld = try c.decodeIfPresent([Int: Double].self, forKey: .bonusHeld) ?? [:]
+        goldDone = try c.decodeIfPresent([Int: Double].self, forKey: .goldDone) ?? [:]
+        goldHeld = try c.decodeIfPresent([Int: Double].self, forKey: .goldHeld) ?? [:]
+        babiesBorn = try c.decodeIfPresent(Int.self, forKey: .babiesBorn) ?? 0
+        wonDay = try c.decodeIfPresent(Double.self, forKey: .wonDay)
+        medal = try c.decodeIfPresent(Medal.self, forKey: .medal)
+    }
+
+    /// Goal index → day completed, for one tier.
+    public func done(_ t: GoalTier) -> [Int: Double] {
+        switch t { case .bronze: return done; case .silver: return bonusDone; case .gold: return goldDone }
+    }
+
+    public func held(_ t: GoalTier) -> [Int: Double] {
+        switch t { case .bronze: return held; case .silver: return bonusHeld; case .gold: return goldHeld }
+    }
+
+    public mutating func setDone(_ t: GoalTier, _ i: Int, _ day: Double) {
+        switch t { case .bronze: done[i] = day; case .silver: bonusDone[i] = day; case .gold: goldDone[i] = day }
+    }
+
+    public mutating func setHeld(_ t: GoalTier, _ i: Int, _ v: Double?) {
+        switch t { case .bronze: held[i] = v; case .silver: bonusHeld[i] = v; case .gold: goldHeld[i] = v }
+    }
 }
 
 public extension GameWorld {
+    /// True once every goal of `tier` is done (false for an empty tier above bronze).
+    func tierComplete(_ t: GoalTier) -> Bool {
+        let gs = scenario.goals(t)
+        if t != .bronze && gs.isEmpty { return false }
+        return gs.indices.allSatisfy { progress.done(t)[$0] != nil }
+    }
+
     /// The current value a goal is measured against.
     func goalValue(_ kind: ScenarioGoal.Kind) -> Double {
         switch kind {
@@ -403,12 +448,10 @@ public extension GameWorld {
         }
     }
 
-    /// The medal this zoo would earn if it finished now (nil until every main goal is done).
+    /// The medal earned so far: bronze for every main goal, silver adds the silver goals, gold adds the gold goals.
     func medalIfWonNow() -> Medal? {
-        guard scenario.goals.indices.allSatisfy({ progress.done[$0] != nil }) else { return nil }
-        let bonusAll = scenario.bonus.indices.allSatisfy { progress.bonusDone[$0] != nil }
-        guard bonusAll, !scenario.bonus.isEmpty else { return .bronze }
-        if let par = scenario.parDays, clock.day <= par { return .gold }
-        return .silver
+        guard tierComplete(.bronze) else { return nil }
+        guard tierComplete(.silver) else { return .bronze }
+        return tierComplete(.gold) ? .gold : .silver
     }
 }

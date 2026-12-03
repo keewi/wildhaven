@@ -205,24 +205,13 @@ struct GoalsPanel: View {
             if s.goals.isEmpty {
                 Text("No goals here. Build the zoo you want.").hudText(12).foregroundStyle(Theme.inkSoft)
             } else {
-                VStack(spacing: 8) {
-                    ForEach(Array(s.goals.enumerated()), id: \.offset) { i, g in
-                        GoalRow(p: WorldQuery.progress(g, index: i, world: w))
-                    }
-                }
-                if !s.bonus.isEmpty {
-                    HStack(spacing: 5) {
-                        Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(Theme.sun)
-                        Text("Bonus goals").hudText(11.5, weight: .bold).foregroundStyle(Theme.inkSoft)
-                    }
-                    .padding(.top, 2)
-                    VStack(spacing: 8) {
-                        ForEach(Array(s.bonus.enumerated()), id: \.offset) { i, g in
-                            GoalRow(p: WorldQuery.progress(g, index: i, bonus: true, world: w))
+                HUDScroll(maxHeight: 440) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(GoalTier.allCases.filter { !s.goals($0).isEmpty }, id: \.self) { t in
+                            TierSection(world: w, tier: t)
                         }
                     }
                 }
-                MedalLadder(world: w)
             }
 
             if let deadline = s.deadlineDays, !w.goalsMet {
@@ -288,33 +277,38 @@ private struct GoalRow: View {
     }
 }
 
-/// Bronze / silver / gold, with what each needs and which is won so far.
-private struct MedalLadder: View {
+/// One medal's goals: a header that shows whether the medal is won, then its goals.
+private struct TierSection: View {
     let world: GameWorld
+    let tier: GoalTier
 
     var body: some View {
         let s = world.scenario
-        let won = world.progress.medal
-        VStack(alignment: .leading, spacing: 5) {
-            row(.bronze, "Complete every goal", won)
-            if !s.bonus.isEmpty { row(.silver, "Also complete the bonus goals", won) }
-            if let par = s.parDays, !s.bonus.isEmpty {
-                row(.gold, "All of that by \(Fmt.clock(day: par).displayDate)", won)
+        let goals = s.goals(tier)
+        let ps = goals.enumerated().map { WorldQuery.progress($0.element, index: $0.offset, tier: tier, world: world) }
+        let won = (world.progress.medal.map { $0 >= tier.medal } ?? false)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                MedalBadge(medal: tier.medal, size: 15, dimmed: !won)
+                Text("\(tier.name) goals").hudText(12, weight: .bold)
+                Text("\(ps.filter(\.done).count)/\(ps.count)").hudText(10.5).foregroundStyle(Theme.inkFaint).monospacedDigit()
+                Spacer(minLength: 4)
+                Text(won ? "\(tier.name) won" : hint).hudText(10.5, weight: .semibold)
+                    .foregroundStyle(won ? Theme.leafDark : Theme.inkFaint)
+                if won { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.leafDark) }
             }
+            ForEach(Array(ps.enumerated()), id: \.offset) { _, p in GoalRow(p: p) }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.well.opacity(0.45)))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.well.opacity(won ? 0.25 : 0.45)))
     }
 
-    private func row(_ m: Medal, _ text: String, _ won: Medal?) -> some View {
-        let got = (won ?? .bronze) >= m && won != nil
-        return HStack(spacing: 7) {
-            MedalBadge(medal: m, size: 15, dimmed: !got)
-            Text(m.name).hudText(11.5, weight: .bold).frame(width: 46, alignment: .leading)
-            Text(text).hudText(11).foregroundStyle(got ? Theme.leafDark : Theme.inkSoft)
-            Spacer(minLength: 0)
-            if got { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.leafDark) }
+    private var hint: String {
+        switch tier {
+        case .bronze: return "Finish these to win"
+        case .silver: return "Plus bronze"
+        case .gold: return "Plus bronze and silver"
         }
     }
 }
@@ -463,8 +457,8 @@ private func wonText(_ w: GameWorld) -> String {
     let days = Int((w.progress.wonDay ?? w.clock.day).rounded())
     var t = "\(s.name) is complete in \(days) days."
     switch w.progress.medal ?? .bronze {
-    case .bronze where !s.bonus.isEmpty: t += " Finish the bonus goals for silver."
-    case .silver where s.parDays != nil: t += " Next time, beat \(Int(s.parDays!)) days for gold."
+    case .bronze where !s.silver.isEmpty: t += " Finish the silver goals for silver."
+    case .silver where !s.gold.isEmpty: t += " Finish the gold goals for gold."
     default: break
     }
     if let next = ScenarioCatalog.next(after: s.id) { t += " \(next.name) is now unlocked." }

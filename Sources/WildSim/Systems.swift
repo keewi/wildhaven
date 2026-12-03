@@ -219,18 +219,20 @@ final class GoalsSystem: GameSystem {
         guard w.clock.day >= 1 else { return }
         let deadlinePassed = s.deadlineDays.map { w.clock.day >= $0 } ?? false
 
-        // Bonus goals keep counting after the main goals are done, until the deadline, so the medal can improve.
+        // Silver and gold goals keep counting after the main goals are done, until the deadline, so the medal can improve.
         if !deadlinePassed {
-            for (i, g) in s.bonus.enumerated() where w.progress.bonusDone[i] == nil {
-                var held = w.progress.bonusHeld[i]
-                let complete = advance(g, held: &held, newDay: newDay, in: w)
-                w.progress.bonusHeld[i] = held
-                if complete {
-                    w.progress.bonusDone[i] = w.clock.day
-                    w.post("Bonus goal complete: \(g.description).", kind: .good)
-                    if w.goalsMet, let m = w.medalIfWonNow(), m > (w.progress.medal ?? .bronze) {
-                        w.progress.medal = m
-                        w.post("Your \(s.name) medal is now \(m.name.lowercased())!", kind: .good)
+            for tier in [GoalTier.silver, .gold] {
+                for (i, g) in s.goals(tier).enumerated() where w.progress.done(tier)[i] == nil {
+                    var held = w.progress.held(tier)[i]
+                    let complete = advance(g, held: &held, newDay: newDay, in: w)
+                    w.progress.setHeld(tier, i, held)
+                    if complete {
+                        w.progress.setDone(tier, i, w.clock.day)
+                        w.post("\(tier.name) goal complete: \(g.description).", kind: .good)
+                        if w.goalsMet, let m = w.medalIfWonNow(), m > (w.progress.medal ?? .bronze) {
+                            w.progress.medal = m
+                            w.post("Your \(s.name) medal is now \(m.name.lowercased())!", kind: .good)
+                        }
                     }
                 }
             }
@@ -257,8 +259,10 @@ final class GoalsSystem: GameSystem {
             let medal = w.medalIfWonNow() ?? .bronze
             w.progress.medal = medal
             var text = "Congratulations! You completed \(s.name) and earned a \(medal.name.lowercased()) medal."
-            if medal < .gold, !s.bonus.isEmpty {
-                text += medal == .bronze ? " Finish the bonus goals to raise it." : " Keep building as long as you like."
+            if medal == .bronze, !s.silver.isEmpty {
+                text += " Finish the silver goals to raise it."
+            } else if medal == .silver, !s.gold.isEmpty {
+                text += " Finish the gold goals to raise it."
             }
             w.post(text, kind: .good)
             return

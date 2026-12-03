@@ -373,7 +373,7 @@ public struct ScenarioGoal: Codable, Sendable, Hashable {
     }
 }
 
-/// Bronze for finishing, silver for also finishing the bonus goals, gold for doing that within par time.
+/// Bronze for the main goals, silver for also finishing the silver goals, gold for the gold goals on top.
 public enum Medal: Int, Codable, Sendable, Comparable, CaseIterable {
     case bronze = 1, silver, gold
     public static func < (a: Medal, b: Medal) -> Bool { a.rawValue < b.rawValue }
@@ -396,10 +396,10 @@ public struct ScenarioDef: Codable, Sendable, Hashable, Identifiable {
     public var allowedSpecies: [String]
     /// Pre-built starter content.
     public var starterKit: Bool
-    /// Extra goals for a silver or gold medal (optional so older saves still load).
+    /// Extra goals for a silver medal (optional so older saves still load).
     public var bonusGoals: [ScenarioGoal]?
-    /// Finish everything within this many days for gold.
-    public var parDays: Double?
+    /// Harder goals for gold, on top of the silver ones.
+    public var goldGoals: [ScenarioGoal]?
     /// Position in the campaign (1 = first); nil for free-play maps like the sandbox.
     public var campaignStep: Int?
 
@@ -417,13 +417,34 @@ public struct ScenarioDef: Codable, Sendable, Hashable, Identifiable {
         self.starterKit = starterKit
     }
 
-    public func with(step: Int, bonus: [ScenarioGoal], par: Double) -> ScenarioDef {
+    public func with(step: Int, silver: [ScenarioGoal], gold: [ScenarioGoal]) -> ScenarioDef {
         var s = self
-        s.campaignStep = step; s.bonusGoals = bonus; s.parDays = par
+        s.campaignStep = step; s.bonusGoals = silver; s.goldGoals = gold
         return s
     }
 
+    /// Silver goals.
     public var bonus: [ScenarioGoal] { bonusGoals ?? [] }
+    public var silver: [ScenarioGoal] { bonus }
+    public var gold: [ScenarioGoal] { goldGoals ?? [] }
+
+    /// The goals of one tier.
+    public func goals(_ tier: GoalTier) -> [ScenarioGoal] {
+        switch tier {
+        case .bronze: return goals
+        case .silver: return silver
+        case .gold: return gold
+        }
+    }
+}
+
+/// Which medal a goal counts toward.
+public enum GoalTier: Int, Sendable, CaseIterable, Hashable {
+    case bronze, silver, gold
+    public var medal: Medal {
+        switch self { case .bronze: return .bronze; case .silver: return .silver; case .gold: return .gold }
+    }
+    public var name: String { medal.name }
 }
 
 public enum ScenarioCatalog {
@@ -435,49 +456,63 @@ public enum ScenarioCatalog {
                     goals: [ScenarioGoal(.speciesCount, 2, reward: 3_000), ScenarioGoal(.guestsInZoo, 40, reward: 3_000),
                             ScenarioGoal(.zooRating, 55)],
                     deadlineDays: 360, allowedSpecies: ["zebra", "penguin", "lion"], starterKit: true)
-            .with(step: 1, bonus: [ScenarioGoal(.totalVisitors, 400)], par: 180),
+            .with(step: 1,
+                  silver: [ScenarioGoal(.totalVisitors, 400)],
+                  gold: [ScenarioGoal(.speciesCount, 3), ScenarioGoal(.zooRating, 65)]),
         ScenarioDef(id: "savannaDreams", name: "Savanna dreams",
                     blurb: "Create a thriving African savanna area with happy elephants and giraffes.",
                     startingCash: 70_000, mapWidth: 64, mapHeight: 64,
                     goals: [ScenarioGoal(.speciesCount, 4, reward: 5_000), ScenarioGoal(.animalHappiness, 75, hold: 20, reward: 5_000),
                             ScenarioGoal(.zooRating, 65)],
                     deadlineDays: 720, allowedSpecies: [], starterKit: true)
-            .with(step: 2, bonus: [ScenarioGoal(.babiesBorn, 1), ScenarioGoal(.standSales, 2_000)], par: 420),
+            .with(step: 2,
+                  silver: [ScenarioGoal(.babiesBorn, 1), ScenarioGoal(.standSales, 2_000)],
+                  gold: [ScenarioGoal(.babiesBorn, 3), ScenarioGoal(.zooRating, 75)]),
         ScenarioDef(id: "riverbank", name: "Riverbank rescue",
                     blurb: "A river zoo needs new homes for hippos and flamingos. Dig pools, keep the water animals happy and win back the crowds.",
                     startingCash: 60_000, mapWidth: 56, mapHeight: 56,
                     goals: [ScenarioGoal(.speciesCount, 3, reward: 4_000), ScenarioGoal(.animalHappiness, 70, hold: 15, reward: 4_000),
                             ScenarioGoal(.guestsInZoo, 60)],
                     deadlineDays: 540, allowedSpecies: ["hippo", "flamingo", "zebra", "elephant"], starterKit: true)
-            .with(step: 3, bonus: [ScenarioGoal(.animalCount, 12), ScenarioGoal(.monthlyProfit, 3_000)], par: 330),
+            .with(step: 3,
+                  silver: [ScenarioGoal(.animalCount, 12), ScenarioGoal(.monthlyProfit, 3_000)],
+                  gold: [ScenarioGoal(.animalHappiness, 80, hold: 15), ScenarioGoal(.guestsInZoo, 100)]),
         ScenarioDef(id: "iceAndOutback", name: "Ice and outback",
                     blurb: "Bare land and two climates: build a frozen coast for polar bears and penguins and a grassy run for kangaroos.",
                     startingCash: 85_000, mapWidth: 64, mapHeight: 64,
                     goals: [ScenarioGoal(.speciesCount, 3, reward: 6_000), ScenarioGoal(.zooRating, 60, reward: 6_000),
                             ScenarioGoal(.cash, 60_000)],
                     deadlineDays: 720, allowedSpecies: ["polarBear", "penguin", "kangaroo", "lion"], starterKit: false)
-            .with(step: 4, bonus: [ScenarioGoal(.animalHappiness, 80, hold: 10), ScenarioGoal(.totalVisitors, 2_000)], par: 450),
+            .with(step: 4,
+                  silver: [ScenarioGoal(.animalHappiness, 80, hold: 10), ScenarioGoal(.totalVisitors, 2_000)],
+                  gold: [ScenarioGoal(.babiesBorn, 2), ScenarioGoal(.cash, 100_000)]),
         ScenarioDef(id: "feastAndFun", name: "Feast and fun",
                     blurb: "Guests come hungry. Build a lively food plaza with stands, seats and fair prices, and turn snacks into profit.",
                     startingCash: 50_000, mapWidth: 56, mapHeight: 56,
                     goals: [ScenarioGoal(.standSales, 4_000, reward: 5_000), ScenarioGoal(.guestsInZoo, 90, reward: 5_000),
                             ScenarioGoal(.monthlyProfit, 5_000)],
                     deadlineDays: 540, allowedSpecies: ["zebra", "giraffe", "lion", "penguin", "flamingo"], starterKit: true)
-            .with(step: 5, bonus: [ScenarioGoal(.zooRating, 70), ScenarioGoal(.totalVisitors, 3_000)], par: 360),
+            .with(step: 5,
+                  silver: [ScenarioGoal(.zooRating, 70), ScenarioGoal(.totalVisitors, 3_000)],
+                  gold: [ScenarioGoal(.standSales, 8_000), ScenarioGoal(.monthlyProfit, 10_000)]),
         ScenarioDef(id: "happyHerds", name: "Happy herds",
                     blurb: "A zoo known for content animals. Give every group the toys, terrain and company it loves, and raise the next generation.",
                     startingCash: 90_000, mapWidth: 64, mapHeight: 64,
                     goals: [ScenarioGoal(.speciesCount, 5, reward: 6_000), ScenarioGoal(.babiesBorn, 3, reward: 6_000),
                             ScenarioGoal(.animalHappiness, 85, hold: 30)],
                     deadlineDays: 720, allowedSpecies: [], starterKit: false)
-            .with(step: 6, bonus: [ScenarioGoal(.animalCount, 25), ScenarioGoal(.zooRating, 75)], par: 540),
+            .with(step: 6,
+                  silver: [ScenarioGoal(.animalCount, 25), ScenarioGoal(.zooRating, 75)],
+                  gold: [ScenarioGoal(.babiesBorn, 8), ScenarioGoal(.animalHappiness, 90, hold: 20)]),
         ScenarioDef(id: "grandZoo", name: "Wildhaven grand",
                     blurb: "The big one. A huge site, every species and a city full of visitors. Build the finest zoo in the land.",
                     startingCash: 120_000, mapWidth: 80, mapHeight: 80,
                     goals: [ScenarioGoal(.speciesCount, 8, reward: 10_000), ScenarioGoal(.guestsInZoo, 150, reward: 10_000),
                             ScenarioGoal(.zooRating, 80, hold: 15), ScenarioGoal(.cash, 150_000)],
                     deadlineDays: 1_080, allowedSpecies: [], starterKit: false)
-            .with(step: 7, bonus: [ScenarioGoal(.totalVisitors, 8_000), ScenarioGoal(.animalHappiness, 80, hold: 30)], par: 720),
+            .with(step: 7,
+                  silver: [ScenarioGoal(.totalVisitors, 8_000), ScenarioGoal(.animalHappiness, 80, hold: 30)],
+                  gold: [ScenarioGoal(.zooRating, 90), ScenarioGoal(.guestsInZoo, 250)]),
         ScenarioDef(id: "sandbox", name: "Sandbox",
                     blurb: "Lots of money, lots of land and no goals. Build the zoo you want.",
                     startingCash: 500_000, mapWidth: 80, mapHeight: 80,

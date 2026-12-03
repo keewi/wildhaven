@@ -87,6 +87,8 @@ final class HUDState {
     var visibleToastId: Int?
     var speedBeforePause: GameSpeed = .normal
     var bannerDismissed = false
+    /// The player has tried a faster speed (ticks off the last tutorial step).
+    var tutorialSpedUp = false
     @ObservationIgnored var keyMonitor: Any?
     @ObservationIgnored var mouseMonitor: Any?
 
@@ -174,6 +176,7 @@ struct HUDRoot: View {
                         MessageTicker(env: env)
                         if ui.panel == .goals { GoalsPanel(env: env).transition(.opacity) }
                         if ui.panel == .messages { MessagesPanel(env: env).transition(.opacity) }
+                        if ui.panel == nil { TutorialCard(env: env) }
                     }
                     Spacer(minLength: 0)
                     VStack(alignment: .trailing, spacing: 10) {

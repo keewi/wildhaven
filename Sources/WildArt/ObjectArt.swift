@@ -23,6 +23,10 @@ enum ObjectArt {
         case "rockCave": return rockCave()
         case "logToy": return logPile()
         case "ballToy": return ball()
+        case "hayRack": return hayRack()
+        case "meatTray": return meatTray()
+        case "fishBucket": return fishBucket()
+        case "waterTrough": return waterTrough()
         case "snackStand": return Buildings.snackStand()
         case "drinkStand": return Buildings.drinkStand()
         case "giftShop": return Buildings.giftShop()
@@ -423,6 +427,248 @@ enum ObjectArt {
                 c.blob(center + P(2.5, 3), 3, 2.2, hex(0xFFFFFF, 0.65))
             }
             c.innerShadow(sphere, hex(0x2A1C14, 0.35), offset: P(1.4, 1.6), blur: 1.6)
+        }
+    }
+
+    // MARK: - Feeding (animal care)
+
+    /// A box lying on the ground aligned with the tile axes: half-length `ax` along tile x (screen down-right),
+    /// half-width `ay` along tile y (screen down-left), height `h`, base centred on `c`.
+    struct IsoPrism {
+        var c: CGPoint, ax: CGFloat, ay: CGFloat, h: CGFloat
+        static let X = P(0.894, -0.447), Y = P(-0.894, -0.447)
+        func p(_ sx: CGFloat, _ sy: CGFloat, _ z: CGFloat = 0) -> CGPoint { c + IsoPrism.X * (sx * ax) + IsoPrism.Y * (sy * ay) + P(0, z) }
+        /// visible front-left face (+y side) and front-right face (+x end)
+        var leftFace: CGPath { Shape.poly([p(-1, 1), p(1, 1), p(1, 1, h), p(-1, 1, h)]) }
+        var rightFace: CGPath { Shape.poly([p(1, 1), p(1, -1), p(1, -1, h), p(1, 1, h)]) }
+        func top(inset k: CGFloat = 0, z: CGFloat? = nil) -> CGPath {
+            let zz = z ?? h
+            let fx = 1 - k / ax, fy = 1 - k / ay
+            return Shape.poly([p(-fx, -fy, zz), p(fx, -fy, zz), p(fx, fy, zz), p(-fx, fy, zz)])
+        }
+        var footprint: CGPath { Shape.poly([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)]) }
+
+        func walls(_ cv: Canvas, _ pal: Pal) {
+            cv.shade(leftFace, pal.darker(0.2), highlight: 0.15, shadow: 0.35, lightDir: P(0.3, 1))
+            cv.shade(rightFace, pal, highlight: 0.4, shadow: 0.25, lightDir: P(0.6, 1))
+        }
+    }
+
+    static func prismShadow(_ c: Canvas, _ b: IsoPrism, opacity: CGFloat = 0.3) {
+        let s = P(-3.2, -2.0) * max(0.6, b.h / 6)
+        let f = b.footprint
+        Bake.castShadow(c, Shape.union([f, Shape.transformed(f, CGAffineTransform(translationX: s.x, y: s.y))]), opacity: opacity, blur: 1.3)
+    }
+
+    /// Wooden manger heaped with golden hay (elephants, zebras, giraffes).
+    static func hayRack() -> SpriteImage {
+        let box = IsoPrism(c: P(0, 0), ax: 11, ay: 5.5, h: 7)
+        return Bake.scenery(size: CGSize(width: 40, height: 34), origin: P(20, 13), soften: 0.4, shadow: { c in
+            prismShadow(c, box, opacity: 0.32)
+        }) { c in
+            let wood = Pal(0xB08860, 0x7E5C40, 0x553C28)
+            let hay = Pal(0xFCE3A0, 0xE6B85C, 0xA87A30)
+            var rng = RNG("hayRack")
+            // legs peeking out under the box
+            for (sx, sy) in [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0)] as [(CGFloat, CGFloat)] {
+                let base = box.p(sx * 0.86, sy * 0.8)
+                c.shade(Shape.limb(base, base + P(0, 2.2), 1.6, 1.6), wood.darker(0.2), highlight: 0.2, shadow: 0.3)
+            }
+            let raised = IsoPrism(c: P(0, 1.6), ax: box.ax, ay: box.ay, h: box.h - 1.6)
+            // back wall of the open box (inside face), then the hay, then the front walls
+            c.shade(raised.top(), wood.darker(0.35), highlight: 0.1, shadow: 0.3)
+            // hay heap: one soft mound rising from the rim, fullest in the middle
+            let heapC = raised.p(0, 0, raised.h)
+            var outline: [CGPoint] = [raised.p(-1, 1, raised.h - 0.3), raised.p(1, 1, raised.h - 0.3), raised.p(1, -1, raised.h - 0.3)]
+            for i in 0..<7 {
+                let u = 1 - CGFloat(i) / 6 * 2
+                let bump = (1 - u * u * 0.8) * 7.4 + rng.range(-0.6, 0.6)
+                outline.append(raised.p(u * 0.95, -0.35, raised.h) + P(0, bump))
+            }
+            outline.append(raised.p(-1, -1, raised.h + 0.4))
+            let heap = Shape.blob(outline, tension: 0.75)
+            c.shade(heap, hay, highlight: 0.35, shadow: 0.35, lightDir: P(0.6, 1))
+            c.clipped(heap) {
+                c.blob(heapC + P(4, 5), 8, 3.2, hay.light.alpha(0.55))
+                c.blob(heapC + P(-6, -1), 6, 3, hay.dark.alpha(0.35))
+                for _ in 0..<110 {
+                    let p = heapC + P(rng.range(-14, 14), rng.range(-6, 7))
+                    let a = rng.range(-0.8, 0.8) + (rng.unit() < 0.5 ? 0 : .pi)
+                    let l = rng.range(1.4, 3.2)
+                    c.stroke(Shape.curve([p, p + P(cos(a) * l * 0.5, sin(a) * l * 0.3 + 0.2), p + P(cos(a) * l, sin(a) * l * 0.55)]),
+                             (rng.unit() < 0.45 ? hay.dark.alpha(0.55) : hay.light.lighter(0.35).alpha(0.75)), 0.28)
+                }
+            }
+            // straws poking out over the rim
+            for _ in 0..<12 {
+                let p = raised.p(rng.range(-0.9, 0.9), rng.range(-0.6, 1.0), raised.h + rng.range(0.5, 3.5))
+                let a = rng.range(-2.6, 0.5)
+                let l = rng.range(2, 3.6)
+                c.stroke(Shape.curve([p, p + P(cos(a) * l, sin(a) * l)]), hay.mid.lighter(0.15), 0.32)
+            }
+            // front walls: boards with a lighter top rail
+            raised.walls(c, wood)
+            c.clipped(Shape.union([raised.leftFace, raised.rightFace])) {
+                for k in 1..<3 {
+                    let z = raised.h * CGFloat(k) / 3
+                    c.stroke(Shape.curve([raised.p(-1, 1, z), raised.p(1, 1, z), raised.p(1, -1, z)]), wood.dark.alpha(0.5), 0.3)
+                }
+                // corner posts
+                c.stroke(Shape.curve([raised.p(1, 1), raised.p(1, 1, raised.h)]), wood.light.alpha(0.5), 0.6)
+            }
+            c.stroke(Shape.curve([raised.p(-1, 1, raised.h), raised.p(1, 1, raised.h), raised.p(1, -1, raised.h)]), wood.light.lighter(0.25), 0.8)
+            // a few strands hanging over the front edge
+            for _ in 0..<5 {
+                let p = raised.p(rng.range(-0.8, 0.9), 1, raised.h + 0.2)
+                c.stroke(Shape.curve([p, p + P(rng.range(-0.6, 0.6), -1.2), p + P(rng.range(-1, 1), -rng.range(2, 3))]), hay.mid.alpha(0.9), 0.3)
+            }
+        }
+    }
+
+    /// Low stone feeding slab with a few red meat chunks (lions).
+    static func meatTray() -> SpriteImage {
+        let slab = IsoPrism(c: P(0, 0), ax: 10, ay: 6.5, h: 2.4)
+        return Bake.scenery(size: CGSize(width: 36, height: 26), origin: P(18, 11), soften: 0.4, shadow: { c in
+            prismShadow(c, slab, opacity: 0.3)
+        }) { c in
+            let stone = Pal(0xD9D1C4, 0xAEA699, 0x7E776C)
+            slab.walls(c, stone)
+            let top = slab.top()
+            c.shade(top, Pal(stone.light.lighter(0.15), stone.light, stone.mid), highlight: 0.45, shadow: 0.2)
+            c.clipped(top) {
+                // soft stains where food has sat
+                c.blob(slab.p(0.1, 0.1, slab.h), 7, 3, hex(0x9A6A5A, 0.18))
+                var rng = RNG("meatTray")
+                for _ in 0..<5 {
+                    c.blob(slab.p(rng.range(-0.8, 0.8), rng.range(-0.8, 0.8), slab.h), rng.range(2, 4), rng.range(1, 1.8), stone.dark.alpha(0.18))
+                }
+            }
+            c.stroke(Shape.curve([slab.p(-1, 1, slab.h), slab.p(1, 1, slab.h), slab.p(1, -1, slab.h)]), stone.light.lighter(0.4).alpha(0.8), 0.45)
+            let meat = Pal(0xE98479, 0xC2413A, 0x7E2222)
+            func chunk(_ p: CGPoint, _ rx: CGFloat, _ ry: CGFloat, _ rot: CGFloat, bone: Bool) {
+                // contact shade on the slab
+                c.blurFill(Shape.ellipse(p + P(-0.8, -0.9), rx * 0.95, ry * 0.6, rotation: rot), hex(0x3A1A14, 0.35), blur: 0.6)
+                if bone {
+                    let a = p + P(cos(rot), sin(rot)) * (rx * 0.9), b = a + P(cos(rot), sin(rot)) * 2.2
+                    c.shade(Shape.limb(a, b, 1.1, 1.1), Pal(0xFFFCF2, 0xF0E6D0, 0xC8BBA0), highlight: 0.4, shadow: 0.3)
+                    c.shade(Shape.ellipse(b, 1.1, 0.9), Pal(0xFFFCF2, 0xF0E6D0, 0xC8BBA0), highlight: 0.4, shadow: 0.3)
+                }
+                let body = Shape.blob([p + P(-rx, 0), p + P(-rx * 0.4, ry), p + P(rx * 0.6, ry * 0.9), p + P(rx, -ry * 0.1),
+                                       p + P(rx * 0.3, -ry * 0.9), p + P(-rx * 0.6, -ry * 0.8)].map { $0.rotated(around: p, rot) }, tension: 0.9)
+                c.shade(body, meat, highlight: 0.5, shadow: 0.4)
+                c.clipped(body) {
+                    // marbling + a glossy highlight
+                    c.stroke(Shape.curve([p + P(-rx * 0.6, ry * 0.1), p + P(0, ry * 0.35), p + P(rx * 0.5, ry * 0.1)]), hex(0xF7D8CC, 0.7), 0.35)
+                    c.blob(p + P(rx * 0.25, ry * 0.45), rx * 0.35, ry * 0.25, hex(0xFFFFFF, 0.45))
+                }
+            }
+            let z = slab.h
+            chunk(slab.p(-0.45, -0.2, z) + P(0, 1.6), 3.6, 2.2, 0.15, bone: true)
+            chunk(slab.p(0.35, -0.35, z) + P(0, 1.5), 3.0, 1.9, -0.3, bone: false)
+            chunk(slab.p(0.15, 0.45, z) + P(0, 1.6), 3.3, 2.0, 0.35, bone: false)
+            chunk(slab.p(-0.55, 0.6, z) + P(0, 1.2), 2.2, 1.4, -0.1, bone: false)
+        }
+    }
+
+    /// Sturdy galvanised tub brimming with silver fish (penguins).
+    static func fishBucket() -> SpriteImage {
+        Bake.scenery(size: CGSize(width: 28, height: 28), origin: P(14, 8), soften: 0.35, shadow: { c in
+            groundShadow(c, P(-3.4, -0.8), 9, 3.0, opacity: 0.34)
+        }) { c in
+            let metal = Pal(0xE4EAEE, 0xA7B3BB, 0x66737C)
+            let rx0: CGFloat = 6.6, rx1: CGFloat = 8.2, hgt: CGFloat = 9
+            let body = CGMutablePath()
+            body.move(to: P(-rx0, 0))
+            body.addLine(to: P(-rx1, hgt))
+            body.addLine(to: P(rx1, hgt))
+            body.addLine(to: P(rx0, 0))
+            body.addArc(center: .zero, radius: 1, startAngle: 0, endAngle: .pi, clockwise: true,
+                        transform: CGAffineTransform(scaleX: rx0, y: rx0 * 0.45))
+            body.closeSubpath()
+            c.shade(body, metal, highlight: 0.5, shadow: 0.4, lightDir: P(1, 0.1))
+            c.clipped(body) {
+                // ribs / bands
+                for z: CGFloat in [2.2, 6.4] {
+                    let r = rx0 + (rx1 - rx0) * z / hgt
+                    // front half of each band only
+                    func arc(_ zz: CGFloat) -> CGPath {
+                        let a = CGMutablePath()
+                        a.addArc(center: .zero, radius: 1, startAngle: .pi, endAngle: 2 * .pi, clockwise: false,
+                                 transform: CGAffineTransform(translationX: 0, y: zz).scaledBy(x: r, y: r * 0.45))
+                        return a
+                    }
+                    c.stroke(arc(z), metal.dark.alpha(0.45), 0.6)
+                    c.stroke(arc(z + 0.45), metal.light.alpha(0.7), 0.35)
+                }
+                c.blob(P(3.5, 5), 2, 4, hex(0xFFFFFF, 0.4))
+            }
+            // rim
+            let rim = Shape.ellipse(P(0, hgt), rx1, rx1 * 0.45)
+            c.fill(rim, metal.dark)
+            c.fill(Shape.ellipse(P(0, hgt + 0.1), rx1 - 0.6, (rx1 - 0.6) * 0.45), hex(0x5A6A74))
+            // fish heaped above the rim
+            var rng = RNG("fishBucket")
+            let fishPal = Pal(0xFFFFFF, 0xD2DEE6, 0x7F96A6)
+            // a heap of fish filling the tub
+            c.shade(Shape.ellipse(P(0, hgt + 1.2), rx1 - 0.8, 3.0), Pal(0xE6EEF2, 0xA9BBC6, 0x5E7484), highlight: 0.4, shadow: 0.4)
+            func fish(_ p: CGPoint, _ len: CGFloat, _ rot: CGFloat) {
+                let d = P(cos(rot), sin(rot)), n = P(-sin(rot), cos(rot))
+                let tail = Shape.poly([p - d * (len * 0.42), p - d * (len * 0.7) + n * (len * 0.2), p - d * (len * 0.62), p - d * (len * 0.7) - n * (len * 0.2)])
+                c.shade(tail, fishPal.darker(0.1), highlight: 0.3, shadow: 0.2)
+                let bodyF = Shape.ellipse(p, len * 0.48, len * 0.2, rotation: rot)
+                c.shade(bodyF, fishPal, highlight: 0.6, shadow: 0.4, lightDir: P(0.4, 1))
+                c.clipped(bodyF) {
+                    c.blurStroke(Shape.curve([p - d * (len * 0.4) + n * (len * 0.06), p + d * (len * 0.38) + n * (len * 0.06)]), hex(0x6E8FA6, 0.5), width: 0.5, blur: 0.2)
+                    c.blob(p + n * (len * 0.08), len * 0.3, len * 0.06, hex(0xFFFFFF, 0.7), rotation: rot)
+                }
+                c.fill(Shape.circle(p + d * (len * 0.33) + n * (len * 0.03), 0.28), hex(0x1C2228))
+            }
+            let fishes: [(CGPoint, CGFloat, CGFloat)] = [
+                (P(-4.0, hgt + 1.0), 7.5, 0.3), (P(3.6, hgt + 0.9), 7.5, -0.25), (P(-0.6, hgt + 1.8), 8, 0.08),
+                (P(4.4, hgt + 3.0), 7, 1.1), (P(-4.6, hgt + 3.2), 7, 2.4), (P(1.4, hgt + 3.6), 8, -0.3),
+                (P(-1.8, hgt + 4.6), 7.5, 0.45), (P(0.4, hgt + 6.0), 7, 1.35),
+            ]
+            for f in fishes { fish(f.0 + P(rng.range(-0.3, 0.3), 0), f.1, f.2) }
+            // wire handle
+            let handle = CGMutablePath()
+            handle.move(to: P(-rx1 + 0.3, hgt - 0.6))
+            handle.addQuadCurve(to: P(rx1 - 0.3, hgt - 0.6), control: P(0, hgt - 5.5))
+            c.stroke(handle, metal.dark, 0.55)
+            c.fill(Shape.circle(P(-rx1 + 0.3, hgt - 0.6), 0.6), metal.mid)
+            c.fill(Shape.circle(P(rx1 - 0.3, hgt - 0.6), 0.6), metal.mid)
+        }
+    }
+
+    /// Long trough of clear blue water with a soft highlight.
+    static func waterTrough() -> SpriteImage {
+        let box = IsoPrism(c: P(0, 0), ax: 13, ay: 5, h: 5.2)
+        return Bake.scenery(size: CGSize(width: 44, height: 28), origin: P(22, 12), soften: 0.4, shadow: { c in
+            prismShadow(c, box, opacity: 0.3)
+        }) { c in
+            let stone = Pal(0xD4D8D6, 0xA4AAA8, 0x707876)
+            box.walls(c, stone)
+            // rim (top face) with an inner basin
+            let rimTop = box.top()
+            c.shade(rimTop, Pal(stone.light.lighter(0.2), stone.light, stone.mid), highlight: 0.4, shadow: 0.15)
+            let basin = box.top(inset: 1.5)
+            c.fill(basin, stone.dark)
+            // water a little below the rim
+            let water = box.top(inset: 1.6, z: box.h - 0.6)
+            c.clipped(basin) {
+                c.fill(water, hex(0x7FB3C6))
+                c.clipped(water) {
+                    c.linear([hex(0x5F98AE), hex(0x8CC4D6), hex(0xC6E6EE)], from: box.p(-1, 1, box.h), to: box.p(1, -1, box.h))
+                    // soft highlight streak along the trough + a couple of glints
+                    c.blob(box.p(0.15, -0.1, box.h), 9, 1.2, hex(0xFFFFFF, 0.65), rotation: -0.46)
+                    c.blob(box.p(-0.5, 0.3, box.h), 4, 0.6, hex(0xFFFFFF, 0.5), rotation: -0.46)
+                    c.blob(box.p(0.6, 0.2, box.h), 1.4, 0.4, hex(0xFFFFFF, 0.9))
+                }
+                // inner wall shadow along the back edge
+                c.blurStroke(Shape.curve([box.p(-0.9, -0.7, box.h - 0.6), box.p(0.9, -0.7, box.h - 0.6)]), hex(0x2A3C44, 0.35), width: 1.2, blur: 0.6)
+            }
+            c.stroke(Shape.curve([box.p(-1, 1, box.h), box.p(1, 1, box.h), box.p(1, -1, box.h)]), stone.light.lighter(0.4).alpha(0.8), 0.45)
+            // a small drip stain on the front
+            c.clipped(box.leftFace) { c.blob(box.p(0.3, 1, 2.0), 1.6, 2.6, hex(0x6E8E9A, 0.25)) }
         }
     }
 

@@ -24,7 +24,7 @@ enum TerrainArt {
         }
     }
 
-    /// Alpha mask: opaque inside the diamond, smooth fade across the feather margin.
+    /// Alpha mask (alpha-only image): opaque inside the diamond, smooth fade across the feather margin.
     static let mask: CGImage = {
         let s = SpriteFactory.bakeScale
         let w = Int(size.width * s), h = Int(size.height * s)
@@ -43,10 +43,37 @@ enum TerrainArt {
                 px[y * w + x] = UInt8(max(0, min(255, a * 255)))
             }
         }
+        // An image whose alpha channel is the mask (drawn with .destinationIn to cut the tile out).
+        var rgba = [UInt8](repeating: 0, count: w * h * 4)
+        for i in 0..<(w * h) { rgba[i * 4 + 3] = px[i] }
+        let ctx = CGContext(data: &rgba, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                            space: RGBA.sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        return ctx.makeImage()!
+    }()
+
+    /// Water only: coverage of the constant "seam colour" band hugging the diamond edge. Zero in the middle of
+    /// the tile, rising to 1 just inside the diamond and staying 1 across the feather margin.
+    static let waterEdgeMask: CGImage = {
+        let s = SpriteFactory.bakeScale
+        let w = Int(size.width * s), h = Int(size.height * s)
+        var px = [UInt8](repeating: 0, count: w * h)
+        for y in 0..<h {
+            for x in 0..<w {
+                let px0 = (CGFloat(x) + 0.5) / s - size.width / 2
+                let py0 = (CGFloat(y) + 0.5) / s - size.height / 2
+                let d = abs(px0) / (tileW / 2) + abs(py0) / (tileH / 2)
+                let t = max(0, min(1, (d - 0.62) / (0.94 - 0.62)))
+                px[y * w + x] = UInt8(max(0, min(255, t * t * (3 - 2 * t) * 255)))
+            }
+        }
         let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
                             space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
         return ctx.makeImage()!
     }()
+
+    /// The single colour every water tile has along its edge, so neighbouring water tiles (and their
+    /// overlapping feathers) meet without a visible seam.
+    static let waterEdge = Pal(0xD8ECF2, 0xA2C9D7, 0x7397A6).mid.mix(hex(0x7397A6), 0.22)
 
     static func make(_ t: Terrain, variant: Int) -> SpriteImage {
         let v = ((variant % 4) + 4) % 4
@@ -54,9 +81,11 @@ enum TerrainArt {
         var rng = RNG("terrain-\(t.rawValue)-\(v)")
         let pal = palette(t)
         let r = c.bounds
-        // Clip everything to the feathered diamond.
+        // Paint the whole canvas opaque, then apply the feathered diamond as alpha ONCE at the end.
+        // (Clipping every layer to the soft mask made layers stack up in the feather margin: alpha grew past
+        // the intended falloff and the lighter under-layers bled through, leaving a thin light line wherever
+        // one tile's feather lay over its neighbour. That was the faint diamond seam, most visible on water.)
         c.ctx.saveGState()
-        c.ctx.clip(to: r, mask: mask)
         // Base: very gentle top-right light so tiles don't form a visible grid.
         c.linear([pal.mid.mix(pal.dark, 0.10), pal.mid, pal.mid.mix(pal.light, 0.14)],
                  from: P(-20, -12), to: P(20, 12))
@@ -65,8 +94,24 @@ enum TerrainArt {
         case .path: paintPath(c, pal, &rng)
         default: paintGround(c, t, pal, &rng)
         }
+        if t == .water {
+            // Seam fix: the tile's lighting gradient, deep-water centre and streaks all differ per tile, so
+            // two water tiles used to meet with a faint light/dark diamond line along their shared edge.
+            // Fade every water tile to one constant colour toward its edge (and across the feather margin),
+            // so adjacent water tiles and their overlapping feathers are identical where they meet.
+            c.grain(0.06)
+            c.group {
+                c.ctx.clip(to: r, mask: waterEdgeMask)
+                c.ctx.setFillColor(waterEdge.cg)
+                c.ctx.fill(r.insetBy(dx: -2, dy: -2))
+            }
+        }
         c.ctx.restoreGState()
-        c.grain(t == .water ? 0.06 : 0.11)
+        if t != .water { c.grain(0.11) }
+        c.group {
+            c.ctx.setBlendMode(.destinationIn)
+            c.ctx.draw(mask, in: r)
+        }
         return Bake.finish(c.image(), size: size, anchor: P(0.5, 0.5))
     }
 

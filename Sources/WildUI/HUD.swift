@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import WildArt
 import WildCore
@@ -16,45 +17,245 @@ public struct HUDActions {
 }
 
 /// The in-game overlay (top bar, build toolbar, info panels). Drawn on top of the map.
-/// STUB: the UI team replaces the internals; keep the public API.
 public struct HUDView: View {
     let engine: GameEngine
     let session: SessionState
     let commands: ZooCommandHandler
     let actions: HUDActions
+    @State private var ui: HUDState
 
     public init(engine: GameEngine, session: SessionState, commands: ZooCommandHandler, actions: HUDActions) {
         self.engine = engine
         self.session = session
         self.commands = commands
         self.actions = actions
+        // Show a toast that was posted just before the HUD appeared (e.g. "Couldn't load that save").
+        _ui = State(initialValue: HUDState(initialToast: session.toast != nil && session.toastId > 0 ? session.toastId : nil))
     }
 
     public var body: some View {
-        VStack {
-            Text("Wildhaven").padding(8).background(.thinMaterial)
-            Spacer()
+        // GameWorld isn't observable, so re-read it a few times a second.
+        TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+            HUDRoot(env: HUDEnv(world: engine.world, session: session, commands: commands, ui: ui, actions: actions))
         }
+        .fontDesign(.rounded)
+        .onAppear { installKeyMonitor() }
+        .onDisappear { removeKeyMonitor() }
+        .onChange(of: session.toastId) { _, newValue in
+            ui.visibleToastId = session.toast == nil ? nil : newValue
+        }
+        .task(id: ui.visibleToastId) {
+            guard ui.visibleToastId != nil else { return }
+            try? await Task.sleep(for: .seconds(2.8))
+            if !Task.isCancelled { ui.visibleToastId = nil }
+        }
+    }
+
+    private func installKeyMonitor() {
+        guard ui.keyMonitor == nil else { return }
+        let ui = ui, session = session, engine = engine
+        ui.keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            HUDKeys.handle(event, ui: ui, session: session, world: engine.world) ? nil : event
+        }
+    }
+
+    private func removeKeyMonitor() {
+        if let m = ui.keyMonitor { NSEvent.removeMonitor(m) }
+        ui.keyMonitor = nil
     }
 }
 
-/// Title screen: pick a scenario or load a save.
-public struct MainMenuView: View {
-    let onNewGame: (ScenarioDef) -> Void
-    let onLoad: (URL) -> Void
+// MARK: - HUD-local state
 
-    public init(onNewGame: @escaping (ScenarioDef) -> Void, onLoad: @escaping (URL) -> Void) {
-        self.onNewGame = onNewGame
-        self.onLoad = onLoad
+@Observable
+final class HUDState {
+    enum Panel: Equatable { case finances, goals, messages, menu }
+
+    var panel: Panel?
+    var category: BuildCategory?
+    var visibleToastId: Int?
+    var speedBeforePause: GameSpeed = .normal
+    var bannerDismissed = false
+    @ObservationIgnored var keyMonitor: Any?
+
+    init(initialToast: Int? = nil) {
+        visibleToastId = initialToast
     }
 
-    public var body: some View {
-        VStack(spacing: 12) {
-            Text("Wildhaven").font(.largeTitle)
-            ForEach(ScenarioCatalog.all) { s in
-                Button(s.name) { onNewGame(s) }
+    func toggle(_ p: Panel, session: SessionState) {
+        if panel == p { close(session: session) } else { open(p, session: session) }
+    }
+
+    func open(_ p: Panel, session: SessionState) {
+        if panel == .menu { resume(session) }
+        if p == .menu {
+            if session.speed != .paused { speedBeforePause = session.speed }
+            session.speed = .paused
+        }
+        panel = p
+    }
+
+    func close(session: SessionState) {
+        if panel == .menu { resume(session) }
+        panel = nil
+    }
+
+    private func resume(_ session: SessionState) {
+        if session.speed == .paused { session.speed = speedBeforePause }
+    }
+
+    func togglePause(_ session: SessionState) {
+        if session.speed == .paused {
+            session.speed = speedBeforePause == .paused ? .normal : speedBeforePause
+        } else {
+            speedBeforePause = session.speed
+            session.speed = .paused
+        }
+    }
+
+    func setSpeed(_ s: GameSpeed, _ session: SessionState) {
+        if s != .paused { speedBeforePause = s }
+        session.speed = s
+    }
+}
+
+/// Everything a HUD subview needs, re-created on every refresh.
+struct HUDEnv {
+    let world: GameWorld
+    let session: SessionState
+    let commands: ZooCommandHandler
+    let ui: HUDState
+    let actions: HUDActions
+
+    /// Apply a command and surface failures as a toast.
+    @discardableResult
+    func send(_ cmd: ZooCommand) -> Bool {
+        let r = commands.apply(cmd)
+        if !r.success { session.showToast(r.message ?? "That can't be done right now.") }
+        return r.success
+    }
+
+    func select(_ ref: EntityRef, focus: Bool = false) {
+        session.selection = ref
+        if focus { locate(ref) }
+    }
+
+    func locate(_ ref: EntityRef) {
+        if let t = WorldQuery.locateTile(ref, world: world) { session.cameraFocusRequest = t }
+    }
+}
+
+// MARK: - Layout
+
+struct HUDRoot: View {
+    let env: HUDEnv
+
+    var body: some View {
+        let ui = env.ui
+        ZStack {
+            VStack(spacing: 10) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        StatsBar(env: env)
+                        MessageTicker(env: env)
+                        if ui.panel == .goals { GoalsPanel(env: env).transition(.opacity) }
+                        if ui.panel == .messages { MessagesPanel(env: env).transition(.opacity) }
+                    }
+                    Spacer(minLength: 0)
+                    VStack(alignment: .trailing, spacing: 10) {
+                        ControlsBar(env: env)
+                        if let sel = env.session.selection, ui.panel != .finances {
+                            InfoPanel(env: env, ref: sel).id(sel)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+                // Size the dock first so the panels above shrink (and scroll) instead of pushing it off-screen.
+                BuildDock(env: env).layoutPriority(1)
+            }
+            .padding(12)
+
+            VStack(spacing: 10) {
+                Color.clear.frame(height: 64)
+                ScenarioBanner(env: env)
+                if let id = ui.visibleToastId, id == env.session.toastId, let text = env.session.toast {
+                    ToastView(text: text).id(id).transition(.move(edge: .top).combined(with: .opacity))
+                }
+                Spacer()
+            }
+            .allowsHitTesting(true)
+
+            if ui.panel == .finances {
+                FinancesPanel(env: env)
+                    .transition(.scale(scale: 0.97).combined(with: .opacity))
+            }
+
+            if ui.panel == .menu {
+                Color(hex: 0x2A1E14, opacity: 0.28)
+                    .ignoresSafeArea()
+                    .onTapGesture { ui.close(session: env.session) }
+                PauseMenu(env: env)
+                    .transition(.scale(scale: 0.97).combined(with: .opacity))
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.easeOut(duration: 0.16), value: ui.panel)
+        .animation(.easeOut(duration: 0.16), value: ui.category)
+        .animation(.easeOut(duration: 0.2), value: ui.visibleToastId)
+    }
+}
+
+struct ToastView: View {
+    let text: String
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "info.circle.fill").foregroundStyle(Theme.sun)
+            Text(text).hudText(13, weight: .semibold)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+        .paintedPanel(radius: 20)
+        .allowsHitTesting(false)
+    }
+}
+
+// MARK: - Keyboard
+
+enum HUDKeys {
+    /// Returns true if the key was handled (and should not reach the map).
+    static func handle(_ event: NSEvent, ui: HUDState, session: SessionState, world: GameWorld) -> Bool {
+        if !event.modifierFlags.intersection([.command, .control, .option]).isEmpty { return false }
+        // Never steal keys from a text field (e.g. renaming an enclosure).
+        if NSApp.keyWindow?.firstResponder is NSText { return false }
+
+        if event.keyCode == 53 { // Esc
+            if ui.panel != nil { ui.close(session: session); return true }
+            if ui.category != nil { ui.category = nil; if session.tool != .select { session.tool = .select }; return true }
+            if session.tool != .select { session.tool = .select; return true }
+            if session.selection != nil { session.selection = nil; return true }
+            return false
+        }
+        if ui.panel == .menu { return false }
+
+        if event.keyCode == 49 { // Space
+            ui.togglePause(session)
+            return true
+        }
+        switch event.charactersIgnoringModifiers?.lowercased() {
+        case "1": ui.setSpeed(.normal, session); return true
+        case "2": ui.setSpeed(.fast, session); return true
+        case "3": ui.setSpeed(.fastest, session); return true
+        case "b":
+            if session.tool == .bulldoze {
+                session.tool = .select
+            } else {
+                session.tool = .bulldoze
+                ui.category = nil
+            }
+            return true
+        case "f": ui.toggle(.finances, session: session); return true
+        case "g": ui.toggle(.goals, session: session); return true
+        case "m": ui.toggle(.messages, session: session); return true
+        default: return false
+        }
     }
 }

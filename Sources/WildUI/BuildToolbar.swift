@@ -1,0 +1,425 @@
+import SwiftUI
+import WildArt
+import WildCore
+
+// MARK: - Categories
+
+enum BuildCategory: String, CaseIterable, Identifiable {
+    case select, terrain, paths, fences, scenery, animalCare, guestBuildings, animals, staff, bulldoze
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .select: return "Select"
+        case .terrain: return "Terrain"
+        case .paths: return "Paths"
+        case .fences: return "Fences"
+        case .scenery: return "Scenery"
+        case .animalCare: return "Animal care"
+        case .guestBuildings: return "Guest buildings"
+        case .animals: return "Animals"
+        case .staff: return "Staff"
+        case .bulldoze: return "Bulldoze"
+        }
+    }
+
+    var shortTitle: String {
+        switch self {
+        case .animalCare: return "Care"
+        case .guestBuildings: return "Buildings"
+        default: return title
+        }
+    }
+
+    var icon: UIIcon? {
+        switch self {
+        case .select: return .select
+        case .terrain: return .terrain
+        case .paths: return .path
+        case .fences: return .fence
+        case .scenery: return .scenery
+        case .guestBuildings: return .buildings
+        case .animals: return .animals
+        case .staff: return .staff
+        case .bulldoze: return .bulldoze
+        case .animalCare: return nil
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .animalCare: return "tent.fill"
+        default: return icon.map(SpriteArt.symbol) ?? "questionmark"
+        }
+    }
+
+    /// Select and bulldoze are direct tools; the rest open a palette.
+    var directTool: Tool? {
+        switch self {
+        case .select: return .select
+        case .bulldoze: return .bulldoze
+        default: return nil
+        }
+    }
+
+    var help: String {
+        switch self {
+        case .select: return "Select things on the map (Esc)"
+        case .bulldoze: return "Bulldoze objects and paths (B)"
+        case .terrain: return "Paint ground: drag a rectangle"
+        case .paths: return "Paths, benches and trash cans"
+        case .fences: return "Fences: drag along tile edges"
+        case .scenery: return "Trees, rocks and plants"
+        case .animalCare: return "Shelters and enrichment toys"
+        case .guestBuildings: return "Food, drinks, gifts and restrooms"
+        case .animals: return "Adopt animals into an enclosure"
+        case .staff: return "Hire keepers and maintenance workers"
+        }
+    }
+
+    static func of(_ tool: Tool) -> BuildCategory {
+        switch tool {
+        case .select: return .select
+        case .terrain: return .terrain
+        case .path: return .paths
+        case .fence, .removeFence: return .fences
+        case .animal: return .animals
+        case .staff: return .staff
+        case .bulldoze: return .bulldoze
+        case .object(let id):
+            guard let c = ObjectCatalog.def(id)?.category else { return .scenery }
+            switch c {
+            case .scenery: return .scenery
+            case .shelter, .enrichment: return .animalCare
+            case .bench, .trashCan: return .paths
+            default: return .guestBuildings
+            }
+        }
+    }
+}
+
+// MARK: - Palette items
+
+struct PaletteItem: Identifiable {
+    var id: String
+    var name: String
+    var sprite: SpriteKey
+    var tool: Tool
+    var cost: Double
+    var priceText: String
+    var detail: String? = nil
+    var blurb: String? = nil
+
+    static func items(for category: BuildCategory, world: GameWorld) -> [PaletteItem] {
+        switch category {
+        case .select, .bulldoze:
+            return []
+        case .terrain:
+            return Terrain.paintable.map {
+                PaletteItem(id: "t-\($0.rawValue)", name: $0.displayName, sprite: .terrain($0, variant: 0),
+                            tool: .terrain($0), cost: $0.cost, priceText: "\(Fmt.money($0.cost)) / tile")
+            }
+        case .paths:
+            var out = [PaletteItem(id: "path", name: "Path", sprite: .terrain(.path, variant: 0), tool: .path,
+                                   cost: Terrain.path.cost, priceText: "\(Fmt.money(Terrain.path.cost)) / tile")]
+            out += objects(world) { $0.isPathFurniture }
+            return out
+        case .fences:
+            var out = FenceType.allCases.map { f in
+                PaletteItem(id: "f-\(f.rawValue)", name: f.displayName, sprite: .fence(f, side: .north, damaged: false),
+                            tool: .fence(f), cost: f.cost, priceText: "\(Fmt.money(f.cost)) / edge",
+                            detail: "Strength \(f.strength)\(f.guestsCanSeeThrough ? "" : " · blocks view")")
+            }
+            out.append(PaletteItem(id: "f-remove", name: "Remove fence", sprite: .fence(.wood, side: .north, damaged: true),
+                                   tool: .removeFence, cost: 0, priceText: "25% refund"))
+            return out
+        case .scenery:
+            return objects(world) { $0 == .scenery }
+        case .animalCare:
+            return objects(world) { $0 == .shelter || $0 == .enrichment }
+        case .guestBuildings:
+            return objects(world) { $0.isGuestBuilding }
+        case .animals:
+            return WorldQuery.allowedSpecies(world).map { s in
+                PaletteItem(id: "a-\(s.id)", name: s.name, sprite: .animal(species: s.id, pose: .stand, frame: 0, baby: false),
+                            tool: .animal(s.id), cost: s.cost, priceText: Fmt.money(s.cost),
+                            detail: "Groups of \(s.groupMin)–\(s.groupMax) · \(s.tilesPerAnimal) tiles each", blurb: s.blurb)
+            }
+        case .staff:
+            return StaffRole.allCases.map { r in
+                PaletteItem(id: "s-\(r.rawValue)", name: r.displayName, sprite: .person(.staff(r), pose: .stand, frame: 0),
+                            tool: .staff(r), cost: 0, priceText: "\(Fmt.money(r.salaryPerMonth)) / month", blurb: r.blurb)
+            }
+        }
+    }
+
+    private static func objects(_ world: GameWorld, _ filter: (ObjectCategory) -> Bool) -> [PaletteItem] {
+        ObjectCatalog.buildable.filter { filter($0.category) }.map { d in
+            var detail: String? = nil
+            if d.salePrice > 0 { detail = "Sells at \(Fmt.money(d.salePrice))" }
+            if d.upkeepPerMonth > 0 {
+                let up = "\(Fmt.money(d.upkeepPerMonth))/mo upkeep"
+                detail = detail.map { "\($0) · \(up)" } ?? up
+            }
+            return PaletteItem(id: "o-\(d.id)", name: d.name, sprite: .object(d.id), tool: .object(d.id),
+                               cost: d.cost, priceText: Fmt.money(d.cost), detail: detail)
+        }
+    }
+
+    /// Human name for the active tool.
+    static func toolName(_ tool: Tool) -> String {
+        switch tool {
+        case .select: return "Select"
+        case .terrain(let t): return "Paint \(t.displayName.lowercased())"
+        case .path: return "Build path"
+        case .fence(let f): return "Build \(f.displayName.lowercased())"
+        case .removeFence: return "Remove fences"
+        case .object(let id): return "Place \(ObjectCatalog.def(id)?.name.lowercased() ?? id)"
+        case .animal(let id): return "Adopt \(SpeciesCatalog.def(id)?.name.lowercased() ?? id)"
+        case .staff(let r): return "Hire \(r.displayName.lowercased())"
+        case .bulldoze: return "Bulldoze"
+        }
+    }
+}
+
+// MARK: - Dock (palette + toolbar + placement pill)
+
+struct BuildDock: View {
+    let env: HUDEnv
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if let cat = env.ui.category, cat.directTool == nil {
+                Palette(env: env, category: cat)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            Toolbar(env: env)
+                .overlay(alignment: .trailing) {
+                    PlacementPill(env: env)
+                        .fixedSize()
+                        .alignmentGuide(.trailing) { d in d[.leading] - 12 }
+                }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct Toolbar: View {
+    let env: HUDEnv
+
+    var body: some View {
+        let activeCat = BuildCategory.of(env.session.tool)
+        HStack(spacing: 2) {
+            ForEach(BuildCategory.allCases) { cat in
+                if cat == .bulldoze || cat == .terrain {
+                    Capsule().fill(Theme.outline.opacity(0.12)).frame(width: 1, height: 30).padding(.horizontal, 3)
+                }
+                CategoryButton(cat: cat,
+                               active: cat == activeCat && (cat.directTool != nil || env.session.tool != .select),
+                               open: env.ui.category == cat) {
+                    tap(cat)
+                }
+            }
+        }
+        .padding(6)
+        .paintedPanel(radius: 18)
+    }
+
+    private func tap(_ cat: BuildCategory) {
+        if let t = cat.directTool {
+            env.session.tool = t
+            env.ui.category = nil
+            return
+        }
+        env.ui.category = env.ui.category == cat ? nil : cat
+    }
+}
+
+private struct CategoryButton: View {
+    let cat: BuildCategory
+    let active: Bool
+    let open: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Group {
+                    if let icon = cat.icon {
+                        HUDIcon(icon: icon, size: 19, tint: tint)
+                    } else {
+                        Image(systemName: cat.symbol).font(.system(size: 15.5, weight: .semibold)).foregroundStyle(tint)
+                            .frame(width: 19, height: 19)
+                    }
+                }
+                Text(cat.shortTitle).font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .foregroundStyle(active || open ? Theme.leafDark : Theme.ink)
+                    .lineLimit(1)
+            }
+            .frame(width: 62, height: 44)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(active ? Theme.leafLight : (open ? Theme.creamLit : (hovered ? Theme.well.opacity(0.7) : .clear)))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(active ? Theme.leafDark.opacity(0.8) : (open ? Theme.outline.opacity(0.3) : .clear),
+                                  lineWidth: active ? 1.2 : 0.8)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help("\(cat.title): \(cat.help)")
+    }
+
+    private var tint: Color {
+        if cat == .bulldoze { return active ? Theme.clay : Theme.ink }
+        return active || open ? Theme.leafDark : Theme.ink
+    }
+}
+
+private struct Palette: View {
+    let env: HUDEnv
+    let category: BuildCategory
+
+    var body: some View {
+        let items = PaletteItem.items(for: category, world: env.world)
+        let wide = category == .animals || category == .staff
+        // Cards have fixed widths, so the strip's width is known up front; it scrolls past ~900pt.
+        let cardWidth: CGFloat = wide ? 226 : 96
+        let stripWidth = CGFloat(items.count) * cardWidth + CGFloat(max(0, items.count - 1)) * 6 + 4
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(category.title).hudText(12.5, weight: .bold)
+                Text(category.help).hudText(11).foregroundStyle(Theme.inkSoft)
+                Spacer()
+                Button { env.ui.category = nil } label: {
+                    Image(systemName: "xmark").font(.system(size: 9.5, weight: .bold))
+                }
+                .buttonStyle(.hud(.ghost))
+                .help("Close (Esc)")
+            }
+            HUDScroll(axis: .horizontal) {
+                HStack(alignment: .top, spacing: 6) {
+                    ForEach(items) { item in
+                        PaletteCard(item: item, wide: wide, active: env.session.tool == item.tool,
+                                    affordable: item.cost <= env.world.finance.cash) {
+                            env.session.tool = env.session.tool == item.tool ? .select : item.tool
+                        }
+                    }
+                }
+                .padding(2)
+            }
+            .frame(width: min(stripWidth, 900))
+            if category == .animals && items.isEmpty {
+                Text("No animals can be adopted in this scenario.").hudText(11.5).foregroundStyle(Theme.inkSoft)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .fixedSize(horizontal: true, vertical: true)
+        .paintedPanel(radius: 16)
+    }
+}
+
+private struct PaletteCard: View {
+    let item: PaletteItem
+    let wide: Bool
+    let active: Bool
+    let affordable: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if wide { wideBody } else { compactBody }
+            }
+            .padding(6)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(active ? Theme.leafLight : (hovered ? Theme.creamLit : Theme.well.opacity(0.45)))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(active ? Theme.leafDark : Theme.outline.opacity(hovered ? 0.35 : 0.14),
+                                  lineWidth: active ? 1.4 : 0.75)
+            )
+            .offset(y: hovered && !active ? -1.5 : 0)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovered)
+        .help(item.blurb ?? item.detail ?? item.name)
+    }
+
+    private var price: some View {
+        Text(item.priceText).hudText(11, weight: .bold)
+            .foregroundStyle(affordable ? Theme.leafDark : Theme.clay)
+            .monospacedDigit()
+    }
+
+    private var compactBody: some View {
+        VStack(spacing: 3) {
+            SpriteThumb(key: item.sprite, size: 46)
+                .frame(width: 80, height: 48)
+            Text(item.name).hudText(11, weight: .semibold).lineLimit(1).minimumScaleFactor(0.85)
+            price
+        }
+        .frame(width: 84)
+    }
+
+    private var wideBody: some View {
+        HStack(alignment: .top, spacing: 8) {
+            SpriteThumb(key: item.sprite, size: 52)
+                .frame(width: 56, height: 64)
+                .background(RoundedRectangle(cornerRadius: 9).fill(Theme.creamLit.opacity(0.6)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name).hudText(12.5, weight: .bold)
+                price
+                if let b = item.blurb {
+                    Text(b).hudText(10.5).foregroundStyle(Theme.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(3)
+                }
+                if let d = item.detail {
+                    Text(d).hudText(10).foregroundStyle(Theme.inkFaint)
+                }
+            }
+            .frame(width: 150, alignment: .leading)
+        }
+        .frame(height: 100, alignment: .top)
+    }
+}
+
+/// Shows what the active tool is and what it will cost.
+private struct PlacementPill: View {
+    let env: HUDEnv
+
+    var body: some View {
+        let tool = env.session.tool
+        if tool != .select {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(PaletteItem.toolName(tool)).hudText(11.5, weight: .bold)
+                    Text("Esc to stop").hudText(10).foregroundStyle(Theme.inkFaint)
+                }
+                if let cost = env.session.previewCost {
+                    Capsule().fill(Theme.outline.opacity(0.14)).frame(width: 1, height: 24)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(tool == .bulldoze || tool == .removeFence ? "Refund" : "Cost").hudText(10).foregroundStyle(Theme.inkFaint)
+                        Text(Fmt.money(abs(cost))).hudText(13, weight: .bold).monospacedDigit()
+                            .foregroundStyle(cost > env.world.finance.cash ? Theme.clay : Theme.ink)
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .paintedPanel(radius: 14)
+        }
+    }
+}

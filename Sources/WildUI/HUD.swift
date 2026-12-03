@@ -194,9 +194,14 @@ struct HUDRoot: View {
             }
             .padding(12)
 
+            // Win / lose banner: low and centred, above the build bar, clear of the top-left panels.
+            VStack {
+                Spacer()
+                ScenarioBanner(env: env).padding(.bottom, 92)
+            }
+
             VStack(spacing: 10) {
                 Color.clear.frame(height: 64)
-                ScenarioBanner(env: env)
                 if let id = ui.visibleToastId, id == env.session.toastId, let text = env.session.toast {
                     ToastView(text: text).id(id).transition(.move(edge: .top).combined(with: .opacity))
                 }

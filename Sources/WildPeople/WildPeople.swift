@@ -1,7 +1,8 @@
 import Foundation
 import WildCore
 
-/// STUB: the People team replaces the internals; keep the public API.
+/// Guests and staff. `GuestSystem` spawns, moves and serves guests; `StaffSystem` runs keepers and
+/// maintenance workers. Both keep only derived, rebuildable caches outside `GameWorld`, so loading a save works.
 public enum PeopleModule {
-    public static func systems() -> [GameSystem] { [] }
+    public static func systems() -> [GameSystem] { [GuestSystem(), StaffSystem()] }
 }

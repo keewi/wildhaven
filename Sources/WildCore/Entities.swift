@@ -79,8 +79,20 @@ public final class Enclosure: Codable, Identifiable {
     public let id: Int
     public var name: String
     public var tiles: Set<TilePos>
-    /// 0...1 amount of food in the feeding area; keepers top it up.
-    public var food: Double = 0.5
+    /// 0...1 food level for any feeder kind without its own entry. Setting it fills every feeder to that level.
+    public var food: Double = 0.5 { didSet { stock = nil } }
+    /// Food level per feeder kind (hay rack, meat tray, fish bucket), so diets don't share a supply.
+    /// Optional so older saves still load.
+    private var stock: [String: Double]?
+
+    /// 0...1 food left in this enclosure's feeders of the given kind.
+    public func food(_ feederId: String) -> Double { stock?[feederId] ?? food }
+
+    public func setFood(_ value: Double, for feederId: String) {
+        var s = stock ?? [:]
+        s[feederId] = max(0, min(1, value))
+        stock = s
+    }
     /// Cached suitability per species id (0...1), recomputed by WildAnimals.
     public var suitability: [String: Double] = [:]
     /// Human-readable issues for the info panel ("Elephants want more water").

@@ -370,12 +370,25 @@ private struct EnclosureInfo: View {
                 FactRow(label: "Size", value: "\(Fmt.int(e.tiles.count)) tiles")
                 FactRow(label: "Animals", value: "\(animals.count)")
             }
-            HStack(spacing: 8) {
-                HUDIcon(icon: .food, size: 13, tint: Theme.meter(e.food))
-                Text("Food").hudText(11.5).foregroundStyle(Theme.inkSoft).frame(width: 60, alignment: .leading)
-                MeterBar(value: e.food)
-                Text(Fmt.percent(e.food)).hudText(10.5, weight: .medium).foregroundStyle(Theme.inkSoft)
-                    .monospacedDigit().frame(width: 32, alignment: .trailing)
+            let feeders = w.feederIds(in: e)
+            if feeders.isEmpty {
+                HStack(spacing: 8) {
+                    HUDIcon(icon: .food, size: 13, tint: Theme.clay)
+                    Text("No feeder yet: add one from Care").hudText(11.5).foregroundStyle(Theme.inkSoft)
+                    Spacer()
+                }
+            } else {
+                ForEach(feeders, id: \.self) { fid in
+                    let level = e.food(fid)
+                    HStack(spacing: 8) {
+                        HUDIcon(icon: .food, size: 13, tint: Theme.meter(level))
+                        Text(ObjectCatalog.def(fid)?.name ?? "Food").hudText(11.5).foregroundStyle(Theme.inkSoft)
+                            .lineLimit(1).frame(width: 78, alignment: .leading)
+                        MeterBar(value: level)
+                        Text(Fmt.percent(level)).hudText(10.5, weight: .medium).foregroundStyle(Theme.inkSoft)
+                            .monospacedDigit().frame(width: 32, alignment: .trailing)
+                    }
+                }
             }
 
             if !mix.isEmpty {

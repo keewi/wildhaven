@@ -265,3 +265,18 @@ public final class GameWorld: Codable {
         Set(animals.values.filter { $0.enclosureId != nil }.map(\.speciesId))
     }
 }
+
+public extension GameWorld {
+    /// The kinds of feeder (object def ids) standing in an enclosure.
+    func feederIds(in e: Enclosure) -> [String] {
+        Set(e.tiles.compactMap { t -> String? in
+            guard let o = object(at: t), o.def?.category == .feeder else { return nil }
+            return o.defId
+        }).sorted()
+    }
+
+    /// The emptiest feeder in an enclosure (nil if it has none).
+    func lowestFeeder(in e: Enclosure) -> (id: String, level: Double)? {
+        feederIds(in: e).map { ($0, e.food($0)) }.min { $0.1 < $1.1 }
+    }
+}

@@ -167,8 +167,11 @@ public final class AnimalSystem: GameSystem {
                     for i in r.issues where !issues.contains(i) { issues.append(i) }
                 }
             }
-            if let c = counts[enc.id], !c.isEmpty, enc.food < 0.15, !info.feeders.isEmpty {
-                issues.append("The feeders are nearly empty")
+            if let c = counts[enc.id], !c.isEmpty {
+                let diets = Set(c.keys.compactMap { SpeciesCatalog.def($0)?.feederId })
+                for fid in info.feeders.keys.sorted() where diets.contains(fid) && enc.food(fid) < 0.15 {
+                    issues.append("The \(ObjectCatalog.def(fid)?.name.lowercased() ?? "feeder") is nearly empty")
+                }
             }
             enc.issues = issues
         }
@@ -231,11 +234,11 @@ public final class AnimalSystem: GameSystem {
             a.energy -= (isNight ? 0.8 : 0.45) * dt
         }
 
-        if a.state == .eating, let enc = info?.enclosure, enc.food > 0 {
+        if a.state == .eating, let enc = info?.enclosure, enc.food(sp.feederId) > 0 {
             let gain = 3.0 * dt
             a.hunger += gain
             let size = max(0.4, min(2.5, Double(sp.tilesPerAnimal) / 12))
-            enc.food = max(0, enc.food - gain * 0.1 * size)
+            enc.setFood(enc.food(sp.feederId) - gain * 0.1 * size, for: sp.feederId)
         }
         if a.state == .drinking {
             a.thirst += 4.0 * dt
@@ -302,7 +305,7 @@ public final class AnimalSystem: GameSystem {
         switch a.state {
         case .eating:
             let full = a.hunger >= 0.98
-            if full || info.enclosure.food <= 0 || b.timer <= 0 { finish(a, b) }
+            if full || info.enclosure.food(sp.feederId) <= 0 || b.timer <= 0 { finish(a, b) }
         case .drinking:
             if a.thirst >= 0.98 || b.timer <= 0 { finish(a, b) }
         case .sleeping:
@@ -676,7 +679,7 @@ public final class AnimalSystem: GameSystem {
                let def = ObjectCatalog.def(liked) {
                 good.append("I love the \(def.name.lowercased())")
             }
-            if a.hunger > 0.8 && info.enclosure.food > 0 { good.append("That was a tasty meal") }
+            if a.hunger > 0.8 && info.enclosure.food(sp.feederId) > 0 { good.append("That was a tasty meal") }
             if n >= sp.groupMin && n <= sp.groupMax && n > 1 { good.append("It's nice to be with my \(AnimalText.groupNoun(sp))") }
         }
         if a.happiness > 0.8 { good.append("Life is good") }
@@ -718,7 +721,7 @@ public final class AnimalSystem: GameSystem {
 
     /// Food is out and this species has its own kind of feeder to eat from.
     private func canEat(_ sp: SpeciesDef, _ info: EnclosureInfo) -> Bool {
-        info.enclosure.food > 0.02 && !info.eatTiles(sp).isEmpty
+        info.enclosure.food(sp.feederId) > 0.02 && !info.eatTiles(sp).isEmpty
     }
 
     private func chance(_ p: Double) -> Bool { Double.random(in: 0..<1, using: &rng) < p }

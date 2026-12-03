@@ -154,8 +154,14 @@ extension ZooController {
         guard let t = world.terrain(at: p) else { return .fail("That's outside the zoo") }
         if world.object(at: p) != nil { return .fail("Something is already there") }
         if let problem = Self.terrainProblem(d.category, on: t) { return .fail(problem) }
-        if d.category == .feeder || d.category == .waterTrough, world.enclosureAt[p] == nil {
-            return .fail("Feeders and troughs go inside an enclosure")
+        if d.category == .feeder || d.category == .waterTrough {
+            guard let eid = world.enclosureAt[p] else { return .fail("Feeders and troughs go inside an enclosure") }
+            // Animals eat and drink from a neighbouring tile, so one must stay free.
+            let reachable = p.neighbors4.contains { n in
+                world.enclosureAt[n] == eid && world.terrain(at: n) != .water && world.terrain(at: n) != .path
+                    && (world.object(at: n).map { [.scenery, .enrichment, .shelter].contains($0.def?.category) } ?? true)
+            }
+            if !reachable { return .fail("Leave a free tile beside it so animals can reach it") }
         }
         if d.category.isGuestBuilding {
             if world.enclosureAt[p] != nil { return .fail("Guest buildings can't go inside an enclosure") }

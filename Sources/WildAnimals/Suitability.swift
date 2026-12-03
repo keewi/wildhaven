@@ -14,6 +14,8 @@ final class EnclosureInfo {
     let feeders: [String: [TilePos]]
     /// Feeder def id → standable tiles next to such a feeder, where animals eat.
     let feedTiles: [String: [TilePos]]
+    /// Feeder and trough def ids that no animal can stand next to (boxed in by fences, water or objects).
+    var boxedIn: [String] = []
     /// Land tiles next to water or a water trough, where animals drink.
     let drinkTiles: [TilePos]
     /// Water tiles inside the enclosure (swimmers swim here).
@@ -87,11 +89,15 @@ final class EnclosureInfo {
         }
         let feedTiles = feeders.mapValues(around)
         for t in around(troughs) where !drink.contains(t) { drink.append(t) }
+        var boxed: [String] = feedTiles.filter { $0.value.isEmpty }.map(\.key).sorted()
+        if !troughs.isEmpty && around(troughs).isEmpty { boxed.append("waterTrough") }
 
-        return EnclosureInfo(id: enc.id, enclosure: enc, tiles: enc.tiles, tileList: list,
+        let info = EnclosureInfo(id: enc.id, enclosure: enc, tiles: enc.tiles, tileList: list,
                              feeders: feeders, feedTiles: feedTiles,
                              drinkTiles: drink, waterTiles: water, toyTiles: toys, shelterTiles: shelters,
                              objectDefIds: defs, terrainShares: shares)
+        info.boxedIn = boxed
+        return info
     }
 
     /// A land tile an animal can stand on (not water, not path, no guest building).
@@ -165,6 +171,10 @@ enum Suitability {
             issues.append("\(plural) would love \(AnimalText.withArticle(def.name))")
         }
 
+        for id in info.boxedIn where id == sp.feederId || id == "waterTrough" {
+            let name = ObjectCatalog.def(id)?.name.lowercased() ?? "feeder"
+            issues.append("The \(name) is boxed in: leave a free tile beside it")
+        }
         if !info.hasFeeder(sp), let f = ObjectCatalog.def(sp.feederId) {
             issues.append("\(plural) need \(AnimalText.withArticle(f.name)) to eat from")
         }

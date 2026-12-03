@@ -105,6 +105,32 @@ final class WildAnimalsTests: XCTestCase {
         XCTAssertTrue(zip(start, zebras.map(\.pos)).contains { $0.distance(to: $1) > 0.5 })
     }
 
+    func testEachDietUsesItsOwnFeeder() {
+        let world = makeWorld()
+        let tiles = fencedSquare(world, x0: 5, y0: 5, w: 10, h: 10, terrain: .savanna)
+        let enc = makeEnclosure(world, tiles)   // has a hay rack, meat tray, fish bucket and trough
+        world.setEnclosures([enc])
+        let zebras = addAnimals(world, "zebra", 3, in: enc)
+        for z in zebras { z.hunger = 0.1 }
+        enc.food = 1
+        run(AnimalSystem(seed: 5), world, days: 1)
+        XCTAssertLessThan(enc.food("hayRack"), 1, "zebras eat hay")
+        XCTAssertEqual(enc.food("meatTray"), 1, "nobody touched the meat")
+        XCTAssertEqual(enc.food("fishBucket"), 1)
+    }
+
+    func testBoxedInFeederIsReported() {
+        let world = makeWorld()
+        let tiles = fencedSquare(world, x0: 5, y0: 5, w: 6, h: 6, terrain: .savanna)
+        let enc = Enclosure(id: world.makeId(), name: "Tight", tiles: tiles)
+        world.addObject(PlacedObject(id: world.makeId(), defId: "hayRack", origin: TilePos(7, 7)))
+        for n in TilePos(7, 7).neighbors4 { world.addObject(PlacedObject(id: world.makeId(), defId: "fishBucket", origin: n)) }
+        world.setEnclosures([enc])
+        addAnimals(world, "zebra", 2, in: enc)
+        run(AnimalSystem(seed: 6), world, days: 0.2)
+        XCTAssertTrue(enc.issues.contains { $0.contains("hay rack is boxed in") }, "\(enc.issues)")
+    }
+
     func testHungerDropsWithoutFoodAndRecoversWithFood() {
         let world = makeWorld()
         let tiles = fencedSquare(world, x0: 5, y0: 5, w: 10, h: 10, terrain: .savanna)
@@ -117,13 +143,13 @@ final class WildAnimalsTests: XCTestCase {
         run(sys, world, days: 1)
         let starving = zebras.map(\.hunger).reduce(0, +) / 3
         XCTAssertLessThan(starving, before - 0.25)  // hunger falls 0.3 per day
-        XCTAssertTrue(enc.issues.contains("The feeders are nearly empty"))
+        XCTAssertTrue(enc.issues.contains("The hay rack is nearly empty"), "\(enc.issues)")
 
         enc.food = 1
         run(sys, world, days: 1.5)
         let fed = zebras.map(\.hunger).reduce(0, +) / 3
         XCTAssertGreaterThan(fed, starving + 0.2)
-        XCTAssertLessThan(enc.food, 1, "eating should use up food")
+        XCTAssertLessThan(enc.food("hayRack"), 1, "eating should use up food")
     }
 
     func testSocialReflectsGroupSize() {

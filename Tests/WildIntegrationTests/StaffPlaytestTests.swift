@@ -33,7 +33,7 @@ final class StaffPlaytestTests: XCTestCase {
         let ticks = Int(20 * ZooClock.secondsPerDay / (dt * GameSpeed.fastest.multiplier))
         var last: [Int: TilePos] = [:]
         var crossings = 0, badCrossings: [String] = []
-        var feeds = 0, lastFood = world.enclosures[enc.id]!.food
+        var feeds = 0, lastFood = world.enclosures[enc.id]!.food("hayRack")
         var minFood = 1.0, maxDung = 0, dungSamples: [Int] = []
         for tick in 0..<ticks {
             engine.tick(realDt: dt)
@@ -48,7 +48,7 @@ final class StaffPlaytestTests: XCTestCase {
                 }
                 last[s.id] = t
             }
-            let food = world.enclosures[enc.id]!.food
+            let food = world.enclosures[enc.id]!.food("hayRack")
             if food > lastFood + 0.2 { feeds += 1 }
             lastFood = food
             minFood = min(minFood, food)

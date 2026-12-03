@@ -147,7 +147,8 @@ public final class StaffSystem: GameSystem {
                 out.append(Candidate(task: .recapture(animalId: a.id), priority: 3, point: a.pos))
             }
             guard minPriority <= 2 else { break }
-            for e in world.enclosures.values where e.food < Self.feedThreshold && allowed(s, enclosureId: e.id) {
+            for e in world.enclosures.values where (world.lowestFeeder(in: e)?.level ?? 1) < Self.feedThreshold
+                && allowed(s, enclosureId: e.id) {
                 guard let p = feederSpot(e, s.pos, world) else { continue }  // no feeder, nothing to refill
                 out.append(Candidate(task: .feed(enclosureId: e.id), priority: 2, point: p.center))
             }

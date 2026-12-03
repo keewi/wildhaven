@@ -1,7 +1,7 @@
 import Foundation
 
 // Streaming ambience beds. Each one adds `frames` samples into stereo buffers and keeps its own state,
-// so nothing loops: birds, crickets and the crowd are scheduled from seeded randomness forever.
+// so nothing loops: birds and crickets are scheduled from seeded randomness forever.
 
 /// Daytime birdsong: phrases from three made-up bird "types" at random pans and distances,
 /// over a faint leaf rustle.
@@ -162,81 +162,5 @@ struct CricketsBed {
             r[i] += w
         }
         clock += Double(frames) * dt
-    }
-}
-
-/// Distant visitor chatter: several "talkers", each a breathy voiced buzz through a gliding formant
-/// with syllable-rate amplitude and pauses between utterances, over a low rumble. No words, just murmur.
-struct CrowdBed {
-    private struct Talker {
-        var pitch: Double
-        var phase = 0.0
-        var formant: Double
-        var formantTarget: Double
-        var bp: Biquad
-        var sylRate: Double
-        var sylPhase = 0.0
-        var talking: Bool
-        var untilSwitch: Double
-        var level: Float = 0
-        var gl: Float, gr: Float
-    }
-
-    private let sr: Double
-    private var rng: SeededRandom
-    private var talkers: [Talker] = []
-    private var rumble: OnePoleLP
-    private var smooth: OnePoleLP
-
-    init(sampleRate: Double, seed: UInt64) {
-        sr = sampleRate
-        rng = SeededRandom(seed: seed)
-        rumble = OnePoleLP(cutoff: 420, sampleRate: sampleRate)
-        smooth = OnePoleLP(cutoff: 1800, sampleRate: sampleRate)
-        for _ in 0..<5 {
-            let f = rng.range(400, 900)
-            let (gl, gr) = DSP.panGains(rng.range(-0.9, 0.9))
-            talkers.append(Talker(pitch: rng.range(105, 230), formant: f, formantTarget: f,
-                                  bp: Biquad(bandpass: f, q: 2.2, sampleRate: sampleRate),
-                                  sylRate: rng.range(3, 5.5), talking: rng.chance(0.5),
-                                  untilSwitch: rng.range(0.5, 3), gl: gl, gr: gr))
-        }
-    }
-
-    mutating func render(_ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, frames: Int, gain: Float) {
-        let dt = 1 / sr
-        let blockDur = Double(frames) * dt
-        for k in talkers.indices {
-            var t = talkers[k]
-            // Control-rate updates once per block.
-            t.untilSwitch -= blockDur
-            if t.untilSwitch <= 0 {
-                t.talking.toggle()
-                t.untilSwitch = t.talking ? rng.range(1, 4) : rng.range(0.4, 2.5)
-                if t.talking { t.pitch = max(95, min(250, t.pitch * rng.range(0.9, 1.1))) }
-            }
-            if rng.chance(blockDur * 6) { t.formantTarget = rng.range(350, 1100) }
-            t.formant += (t.formantTarget - t.formant) * min(1, blockDur * 8)
-            t.bp.setBandpass(t.formant, q: 2.2, sampleRate: sr)
-            let targetLevel: Float = t.talking ? 1 : 0
-            for i in 0..<frames {
-                t.level += (targetLevel - t.level) * 0.0004
-                t.phase += t.pitch * dt
-                if t.phase >= 1 { t.phase -= 1 }
-                t.sylPhase += t.sylRate * dt
-                if t.sylPhase >= 1 { t.sylPhase -= 1; t.sylRate = rng.range(3, 5.5) }
-                let syl = Float(max(0, sin(DSP.twoPi * t.sylPhase)))
-                let src = Float(t.phase * 2 - 1) * 0.6 + rng.bipolar() * 0.5
-                let v = t.bp.process(src) * syl * t.level * 0.32 * gain
-                l[i] += v * t.gl
-                r[i] += v * t.gr
-            }
-            talkers[k] = t
-        }
-        for i in 0..<frames {
-            let x = smooth.process(rumble.process(rng.bipolar())) * 0.12 * gain
-            l[i] += x
-            r[i] += x
-        }
     }
 }

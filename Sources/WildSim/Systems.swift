@@ -90,11 +90,14 @@ final class FenceDecaySystem: GameSystem {
 
     static func decay(_ world: GameWorld, days: Double) {
         var broke: [EdgeKey] = []
+        var worn: [EdgeKey] = []
         for (e, f) in world.fences where !f.isBroken {
             let h = f.health - f.type.decayPerDay * days
             world.setFenceHealth(h, at: e)
             if h <= 0 { broke.append(e) }
+            else if f.health > wornLevel && h <= wornLevel { worn.append(e) }
         }
+        warnWorn(world, worn)
         guard !broke.isEmpty else { return }
         broke.sort { ($0.y, $0.x, $0.side.rawValue) < ($1.y, $1.x, $1.side.rawValue) }
         let names = Set(broke.compactMap { e -> String? in
@@ -105,6 +108,22 @@ final class FenceDecaySystem: GameSystem {
         let place = names.isEmpty ? "" : " at " + names.joined(separator: ", ")
         let hint = world.staff.values.contains { $0.role == .maintenance } ? "" : " Hire a maintenance worker to repair fences."
         world.post("\(what)\(place)! Animals could escape.\(hint)", kind: .bad, subject: .fence(broke[0]))
+    }
+
+    /// Health at which an enclosure fence counts as worn (well before it breaks).
+    static let wornLevel = 0.35
+
+    /// An early heads-up, once per enclosure, when its fence is wearing thin and nobody can repair it.
+    static func warnWorn(_ world: GameWorld, _ worn: [EdgeKey]) {
+        guard !worn.isEmpty, !world.staff.values.contains(where: { $0.role == .maintenance }) else { return }
+        var seen = Set<Int>()
+        for e in worn.sorted(by: { ($0.y, $0.x, $0.side.rawValue) < ($1.y, $1.x, $1.side.rawValue) }) {
+            let (a, b) = e.tiles
+            guard let enc = world.enclosure(at: a) ?? world.enclosure(at: b), seen.insert(enc.id).inserted else { continue }
+            let text = "The fence around \(enc.name) is wearing out. Hire a maintenance worker before it breaks."
+            if world.messages.suffix(30).contains(where: { $0.text == text }) { continue }
+            world.post(text, kind: .warning, subject: .fence(e))
+        }
     }
 }
 
@@ -199,7 +218,13 @@ final class GoalsSystem: GameSystem {
             w.post("Congratulations! You completed \(s.name). Keep building as long as you like.", kind: .good)
             return
         }
-        if debtMonths(w) >= debtMonthsToFail {
+        let debt = debtMonths(w)
+        if debt > 0 && debt < debtMonthsToFail {
+            let left = debtMonthsToFail - debt
+            let text = "The zoo ended \(debt == 1 ? "a month" : "\(debt) months in a row") in debt. Get back above $0 within \(left == 1 ? "a month" : "\(left) months") or the scenario fails."
+            if !w.messages.contains(where: { $0.text == text }) { w.post(text, kind: .bad) }
+        }
+        if debt >= debtMonthsToFail {
             w.scenarioFailed = true
             w.post("The zoo has been in debt for \(debtMonthsToFail) months. Scenario failed.", kind: .bad)
             return

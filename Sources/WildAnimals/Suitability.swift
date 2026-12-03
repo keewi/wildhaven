@@ -27,6 +27,8 @@ final class EnclosureInfo {
     /// True while the enclosure exists in `world.enclosures`.
     var inWorld = true
     var dungCount = 0
+    /// Strength of the weakest boundary fence (Int.max when unknown).
+    var weakestFence = Int.max
 
     init(id: Int, enclosure: Enclosure, tiles: Set<TilePos>, tileList: [TilePos],
          feeders: [String: [TilePos]], feedTiles: [String: [TilePos]],
@@ -97,6 +99,7 @@ final class EnclosureInfo {
                              drinkTiles: drink, waterTiles: water, toyTiles: toys, shelterTiles: shelters,
                              objectDefIds: defs, terrainShares: shares)
         info.boxedIn = boxed
+        info.weakestFence = world.weakestFence(of: enc)?.strength ?? Int.max
         return info
     }
 
@@ -180,6 +183,9 @@ enum Suitability {
         }
         if info.drinkTiles.isEmpty {
             issues.append("There's no water to drink: add a water trough or a pond")
+        }
+        if info.weakestFence < sp.minFenceStrength {
+            issues.append("\(plural) can break this fence when unhappy: they need \(FenceType.needed(sp.minFenceStrength))")
         }
         let dirt = info.dirtiness
         if dirt > 0.5 { issues.append("It's getting dirty in here") }

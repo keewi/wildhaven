@@ -119,7 +119,7 @@ public final class AudioDirector {
         }
     }
 
-    /// Follow a running game: message pings, income chimes, animal calls, birds/crickets and crowd murmur.
+    /// Follow a running game: message pings, income chimes, animal calls, birds and crickets.
     public func attach(engine: GameEngine) {
         self.engine = engine
         start()
@@ -158,8 +158,7 @@ public final class AudioDirector {
             music: Float(musicVolume) * Self.musicBaseLevel,
             night: ambience.night,
             birds: ambience.birds * fx,
-            crickets: ambience.crickets * fx,
-            crowd: ambience.crowd * fx))
+            crickets: ambience.crickets * fx))
     }
 
     // MARK: Effects

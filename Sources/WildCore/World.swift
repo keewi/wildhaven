@@ -311,3 +311,40 @@ public extension GameWorld {
         return Vec2(Double(t.x) + fx, Double(t.y) + fy)
     }
 }
+
+// MARK: - Scenario outcome
+
+public extension GameWorld {
+    /// True when a failed scenario failed because its deadline passed (otherwise it was debt).
+    var failedOnTime: Bool {
+        guard scenarioFailed, let d = scenario.deadlineDays else { return false }
+        return clock.day >= d
+    }
+}
+
+// MARK: - Fence strength
+
+public extension FenceType {
+    /// What to build for a species that needs at least `strength` ("a stone wall").
+    static func needed(_ strength: Int) -> String {
+        switch strength {
+        case ...1: return "any fence"
+        case 2: return "a chain-link fence, glass barrier or stone wall"
+        default: return "a stone wall"
+        }
+    }
+}
+
+public extension GameWorld {
+    /// The weakest intact fence on an enclosure's boundary (nil if it has none).
+    func weakestFence(of enc: Enclosure) -> FenceType? {
+        var weakest: FenceType?
+        for t in enc.tiles {
+            for n in t.neighbors4 where !enc.tiles.contains(n) {
+                guard let f = fence(between: t, n) else { continue }
+                if weakest == nil || f.type.strength < weakest!.strength { weakest = f.type }
+            }
+        }
+        return weakest
+    }
+}

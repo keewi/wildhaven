@@ -328,14 +328,16 @@ struct ScenarioBanner: View {
         let w = env.world
         if (w.goalsMet || w.scenarioFailed) && !env.ui.bannerDismissed {
             let won = w.goalsMet
+            let onTime = w.failedOnTime
             HStack(spacing: 14) {
-                Image(systemName: won ? "rosette" : "hourglass.bottomhalf.filled")
+                Image(systemName: won ? "rosette" : onTime ? "hourglass.bottomhalf.filled" : "banknote")
                     .font(.system(size: 26, weight: .semibold))
                     .foregroundStyle(won ? Theme.sun : Theme.clay)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(won ? "You did it!" : "Out of time").hudText(18, weight: .heavy)
+                    Text(won ? "You did it!" : onTime ? "Out of time" : "Out of money").hudText(18, weight: .heavy)
                     Text(won ? "\(w.scenario.name) is complete. Every goal is met."
-                             : "The deadline for \(w.scenario.name) has passed.")
+                             : onTime ? "The deadline for \(w.scenario.name) has passed."
+                             : "The zoo was in debt for three months in a row. \(w.scenario.name) has failed.")
                         .hudText(12).foregroundStyle(Theme.inkSoft)
                 }
                 VStack(spacing: 4) {
@@ -367,6 +369,17 @@ struct PauseMenu: View {
     @State private var confirmQuit = false
 
     var body: some View {
+        if env.ui.showControls {
+            ControlsList { env.ui.showControls = false }
+                .padding(20)
+                .frame(width: 340)
+                .paintedPanel(radius: 20)
+        } else {
+            menu
+        }
+    }
+
+    private var menu: some View {
         VStack(spacing: 10) {
             VStack(spacing: 2) {
                 Text("Paused").hudText(22, weight: .heavy)
@@ -399,6 +412,7 @@ struct PauseMenu: View {
                     env.actions.load(url)
                 }
             }
+            menuButton("Controls", symbol: "keyboard") { env.ui.showControls = true }
             if let sound = UISound.settings { SoundControls(sound: sound) }
             menuButton("Quit to title", symbol: "house") { confirmQuit = true }
                 .confirmationDialog("Quit to the title screen?", isPresented: $confirmQuit) {
@@ -426,6 +440,53 @@ struct PauseMenu: View {
             .padding(.vertical, 3)
         }
         .buttonStyle(.hud(primary ? .primary : .chip))
+    }
+}
+
+/// Every mouse and keyboard control, shown from the pause menu (or H / ?).
+struct ControlsList: View {
+    let onBack: () -> Void
+
+    private let rows: [(String, String)] = [
+        ("Click", "Select, place or build"),
+        ("Drag", "Paint terrain and paths, build fences"),
+        ("Right-drag or two-finger scroll", "Move around the map"),
+        ("Mouse wheel, pinch or ⌘-scroll", "Zoom"),
+        ("W A S D or arrow keys", "Move around the map"),
+        ("R", "Turn the bench in hand"),
+        ("Esc or ⌃-click", "Stop building / close panels"),
+        ("B", "Bulldoze"),
+        ("Space", "Pause / resume"),
+        ("1  2  3", "Normal, fast and fastest speed"),
+        ("F  G  M", "Finances, goals, messages"),
+        ("H or ?", "These controls"),
+        ("⌘S", "Save the zoo"),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Button(action: onBack) { Label("Back", systemImage: "chevron.left") }
+                    .buttonStyle(.hud(.ghost))
+                Spacer()
+                Text("Controls").hudText(18, weight: .heavy)
+                Spacer()
+                Color.clear.frame(width: 56, height: 1)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(rows, id: \.0) { key, what in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(key).hudText(11.5, weight: .bold)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Theme.well.opacity(0.7)))
+                            .frame(width: 150, alignment: .leading)
+                        Text(what).hudText(11.5).foregroundStyle(Theme.inkSoft)
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            Text("Esc to resume").hudText(10.5).foregroundStyle(Theme.inkFaint).frame(maxWidth: .infinity)
+        }
     }
 }
 

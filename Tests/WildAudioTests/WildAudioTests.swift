@@ -36,7 +36,7 @@ final class WildAudioTests: XCTestCase {
 
     func testBedRendererMusicAndAmbience() {
         let params = BedParams()
-        params.set(BedLevels(music: 0.5, night: 0, birds: 0.5, crickets: 0, crowd: 0.5))
+        params.set(BedLevels(music: 0.5, night: 0, birds: 0.5, crickets: 0))
         let r = BedRenderer(sampleRate: 44_100, params: params)
         let n = 44_100 * 8
         var l = [Float](repeating: 0, count: n), rr = [Float](repeating: 0, count: n)
@@ -55,7 +55,7 @@ final class WildAudioTests: XCTestCase {
         XCTAssertGreaterThan(DSP.rms(Array(l[(n / 2)...])), 0.003)
 
         // Switch to night: crickets and the night variant take over without blowing up.
-        params.set(BedLevels(music: 0.5, night: 1, birds: 0, crickets: 0.6, crowd: 0))
+        params.set(BedLevels(music: 0.5, night: 1, birds: 0, crickets: 0.6))
         var m = [Float](repeating: 0, count: 44_100 * 10)
         m.withUnsafeMutableBufferPointer { r.render(left: $0.baseAddress!, right: nil, frames: $0.count) }
         XCTAssertTrue(m.allSatisfy { $0.isFinite })
@@ -202,7 +202,6 @@ final class WildAudioTests: XCTestCase {
         XCTAssertGreaterThan(day.birds, pausedBeds.birds)
         XCTAssertGreaterThan(pausedBeds.birds, 0)
         XCTAssertEqual(day.night, 0)
-        XCTAssertEqual(day.crowd, 0)
 
         // Night: crickets instead of birds.
         w.clock.day = 1.95
@@ -210,23 +209,6 @@ final class WildAudioTests: XCTestCase {
         XCTAssertEqual(night.night, 1)
         XCTAssertEqual(night.birds, 0)
         XCTAssertGreaterThan(night.crickets, 0)
-    }
-
-    func testCrowdFollowsGuestCount() {
-        let w = makeWorld()
-        let obs = WorldObserver()
-        obs.reset(world: w, now: 0)
-        var last: Float = 0
-        for count in [5, 40, 150] {
-            while w.guests.count < count {
-                let g = Guest(id: w.makeId(), name: "G", look: 0, pos: Vec2(1, 1), cash: 20)
-                w.guests[g.id] = g
-            }
-            let crowd = obs.poll(world: w, paused: false, now: Double(count)).beds.crowd
-            XCTAssertGreaterThan(crowd, last)
-            XCTAssertLessThanOrEqual(crowd, 1)
-            last = crowd
-        }
     }
 
     func testDirectorAttachDrivesBedsAndDetachFades() {

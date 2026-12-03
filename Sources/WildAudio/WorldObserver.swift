@@ -120,13 +120,10 @@ public final class WorldObserver {
         let dawnChorus = (t > 0.2 && t < 0.33) ? 1.4 : 1.0
         var birds = Float((1 - night) * 0.55 * dawnChorus)
         var crickets = Float(night * 0.6)
-        let guests = Double(world.activeGuests.count)
-        var crowd: Float = guests < 1 ? 0 : Float(min(1, 0.15 + (guests / 150).squareRoot()) * 0.55)
         if paused {
             birds *= 0.4
             crickets *= 0.4
-            crowd *= 0.3
         }
-        return (cues, BedLevels(music: 1, night: Float(night), birds: birds, crickets: crickets, crowd: crowd))
+        return (cues, BedLevels(music: 1, night: Float(night), birds: birds, crickets: crickets))
     }
 }

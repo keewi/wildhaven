@@ -265,6 +265,12 @@ extension ZooController {
             if !needs.isEmpty, !world.messages.suffix(4).contains(where: { $0.text == tip }) {
                 world.post(tip, kind: .warning, subject: .enclosure(enc.id))
             }
+            if let weak = world.weakestFence(of: enc), weak.strength < s.minFenceStrength {
+                let warn = "\(s.name)s can break a \(weak.displayName.lowercased()) when unhappy. Rebuild \(enc.name) with \(FenceType.needed(s.minFenceStrength))."
+                if !world.messages.suffix(4).contains(where: { $0.text == warn }) {
+                    world.post(warn, kind: .warning, subject: .enclosure(enc.id))
+                }
+            }
         }
         return CommandResult(success: true, cost: s.cost)
     }

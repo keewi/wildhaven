@@ -148,7 +148,9 @@ struct PaletteItem: Identifiable {
             return WorldQuery.allowedSpecies(world).map { s in
                 PaletteItem(id: "a-\(s.id)", name: s.name, sprite: .animal(species: s.id, pose: .stand, frame: 0, baby: false),
                             tool: .animal(s.id), cost: s.cost, priceText: Fmt.money(s.cost),
-                            detail: "Groups of \(s.groupMin)–\(s.groupMax) · \(s.tilesPerAnimal) tiles each", blurb: s.blurb)
+                            detail: "Groups of \(s.groupMin)–\(s.groupMax) · \(s.tilesPerAnimal) tiles each"
+                                + (s.minFenceStrength >= 3 ? " · stone wall" : s.minFenceStrength == 2 ? " · strong fence" : ""),
+                            blurb: s.blurb)
             }
         case .staff:
             return StaffRole.allCases.map { r in
@@ -375,14 +377,22 @@ struct SideScroller<Content: View>: View {
     }
 
     private func arrow(_ dir: CGFloat) -> some View {
-        Button { scroll(by: dir * width * 0.75) } label: {
-            Image(systemName: dir < 0 ? "chevron.left" : "chevron.right")
-                .font(.system(size: 13, weight: .bold))
-                .frame(width: 26, height: 44)
+        // The cards fade out under the arrow so it never sits on top of their text.
+        let fade = [Theme.cream.opacity(0), Theme.cream.opacity(0.92), Theme.cream]
+        return ZStack(alignment: dir < 0 ? .leading : .trailing) {
+            LinearGradient(colors: dir < 0 ? fade.reversed() : fade, startPoint: .leading, endPoint: .trailing)
+                .frame(width: 52)
+                .allowsHitTesting(false)
+            Button { scroll(by: dir * width * 0.75) } label: {
+                Image(systemName: dir < 0 ? "chevron.left" : "chevron.right")
+                    .font(.system(size: 13, weight: .bold))
+                    .frame(width: 24, height: 44)
+            }
+            .buttonStyle(.hud(.chip))
+            .padding(.horizontal, 2)
+            .help(dir < 0 ? "Show earlier items" : "Show more items")
         }
-        .buttonStyle(.hud(.chip))
-        .padding(.horizontal, 2)
-        .help(dir < 0 ? "Show earlier items" : "Show more items")
+        .frame(maxHeight: .infinity)
     }
 
     private func scroll(by dx: CGFloat) {

@@ -89,6 +89,8 @@ final class HUDState {
     var bannerDismissed = false
     /// The player has tried a faster speed (ticks off the last tutorial step).
     var tutorialSpedUp = false
+    /// The pause menu shows the controls list instead of its buttons.
+    var showControls = false
     @ObservationIgnored var keyMonitor: Any?
     @ObservationIgnored var mouseMonitor: Any?
 
@@ -110,7 +112,7 @@ final class HUDState {
     }
 
     func close(session: SessionState) {
-        if panel == .menu { resume(session) }
+        if panel == .menu { resume(session); showControls = false }
         panel = nil
     }
 
@@ -277,6 +279,10 @@ enum HUDKeys {
         case "f": ui.toggle(.finances, session: session); return true
         case "g": ui.toggle(.goals, session: session); return true
         case "m": ui.toggle(.messages, session: session); return true
+        case "h", "?", "/":
+            ui.showControls = true
+            ui.open(.menu, session: session)
+            return true
         default: return false
         }
     }

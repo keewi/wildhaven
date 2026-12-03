@@ -9,14 +9,12 @@ public struct BedLevels: Equatable, Sendable {
     public var night: Float = 0
     public var birds: Float = 0
     public var crickets: Float = 0
-    public var crowd: Float = 0
 
-    public init(music: Float = 0, night: Float = 0, birds: Float = 0, crickets: Float = 0, crowd: Float = 0) {
+    public init(music: Float = 0, night: Float = 0, birds: Float = 0, crickets: Float = 0) {
         self.music = music
         self.night = night
         self.birds = birds
         self.crickets = crickets
-        self.crowd = crowd
     }
 }
 
@@ -42,7 +40,6 @@ final class BedRenderer {
     private var night: MusicGenerator
     private var birds: BirdsBed
     private var crickets: CricketsBed
-    private var crowd: CrowdBed
 
     private let musicL: UnsafeMutablePointer<Float>
     private let musicR: UnsafeMutablePointer<Float>
@@ -65,7 +62,6 @@ final class BedRenderer {
         night = MusicGenerator(style: .night, sampleRate: sampleRate, seed: seed &+ 2)
         birds = BirdsBed(sampleRate: sampleRate, seed: seed &+ 3)
         crickets = CricketsBed(sampleRate: sampleRate, seed: seed &+ 4)
-        crowd = CrowdBed(sampleRate: sampleRate, seed: seed &+ 5)
         func alloc(_ n: Int) -> UnsafeMutablePointer<Float> {
             let p = UnsafeMutablePointer<Float>.allocate(capacity: n)
             p.initialize(repeating: 0, count: n)
@@ -105,7 +101,6 @@ final class BedRenderer {
             current.night = glide(current.night, target.night, kSlow)
             current.birds = glide(current.birds, target.birds, kSlow)
             current.crickets = glide(current.crickets, target.crickets, kSlow)
-            current.crowd = glide(current.crowd, target.crowd, kFast)
 
             mixL.update(repeating: 0, count: n)
             mixR.update(repeating: 0, count: n)
@@ -130,7 +125,6 @@ final class BedRenderer {
 
             if current.birds > 0.0005 { birds.render(mixL, mixR, frames: n, gain: current.birds) }
             if current.crickets > 0.0005 { crickets.render(mixL, mixR, frames: n, gain: current.crickets) }
-            if current.crowd > 0.0005 { crowd.render(mixL, mixR, frames: n, gain: current.crowd) }
 
             let outL = left + done
             for i in 0..<n {

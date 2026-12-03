@@ -36,6 +36,8 @@ public final class AnimalSystem: GameSystem {
     private var seenRevisions: (Int, Int, Int) = (-1, -1, -1)
     private var suitabilityIn: Double = 0
     private var pathBudget = 0
+    /// Game day each warning ("hungry"/"thirsty"/"sick" per enclosure and species) was last posted.
+    private var warnedDay: [String: Double] = [:]
     /// Max path searches per tick, so many animals stay cheap.
     public var pathBudgetPerTick = 8
 
@@ -82,6 +84,7 @@ public final class AnimalSystem: GameSystem {
             guard let a = world.animals[id], let sp = a.species, let b = brains[id] else { continue }
             locate(a, sp, b, world)
             updateNeeds(a, sp, b, world, ctx)
+            warnIfSuffering(a, sp, b, world)
             if a.state == .escaped {
                 checkRecapture(a, sp, b, world)
             }
@@ -270,7 +273,8 @@ public final class AnimalSystem: GameSystem {
         a.environment += (envTarget - a.environment) * min(1, 1.0 * dt)
 
         if a.hunger < 0.08 || a.thirst < 0.08 {
-            a.health -= 0.12 * dt
+            // Slow enough that the player has a couple of weeks (and several warnings) to fix it.
+            a.health -= 0.06 * dt
         } else if (info?.dirtiness ?? 0) > 0.9 {
             a.health -= 0.03 * dt
         } else if a.hunger > 0.3 && a.thirst > 0.3 {
@@ -282,6 +286,41 @@ public final class AnimalSystem: GameSystem {
         a.health = clamp(a.health)
         a.happiness = clamp(0.2 * a.hunger + 0.15 * a.thirst + 0.15 * a.social + 0.25 * a.environment
                             + 0.1 * a.fun + 0.15 * a.health)
+    }
+
+    // MARK: - Warnings
+
+    /// Posts at most one warning every few days per enclosure, species and problem, before an animal starves.
+    private func warnIfSuffering(_ a: Animal, _ sp: SpeciesDef, _ b: AnimalBrain, _ world: GameWorld) {
+        guard a.state != .escaped else { return }
+        let info = region(b)
+        let enc = info?.enclosure
+        let place = enc?.name ?? "their enclosure"
+        let group = AnimalText.plural(sp.name)
+        let feeder = ObjectCatalog.def(sp.feederId)?.name.lowercased() ?? "feeder"
+        let hasKeeper = world.staff.values.contains { $0.role == .keeper }
+        func post(_ kind: String, _ text: String, _ level: GameMessage.Kind) {
+            let key = "\(enc?.id ?? -1)|\(sp.id)|\(kind)"
+            if let last = warnedDay[key], world.clock.day - last < 3 { return }
+            warnedDay[key] = world.clock.day
+            world.post(text, kind: level, subject: enc.map { .enclosure($0.id) } ?? .animal(a.id))
+        }
+        if a.health < 0.5 && (a.hunger < 0.08 || a.thirst < 0.08) {
+            post("sick", "\(AnimalText.label(a, sp)) is getting sick from \(a.hunger < a.thirst ? "hunger" : "thirst"). Act fast or it will die.", .bad)
+            return
+        }
+        if a.hunger < 0.2 {
+            let why: String
+            if info?.hasFeeder(sp) != true { why = "\(place) has no \(feeder). Add one from Care." }
+            else if !hasKeeper { why = "Hire a keeper to fill the \(feeder)." }
+            else if (enc?.food(sp.feederId) ?? 0) < 0.05 { why = "The \(feeder) in \(place) is empty." }
+            else { why = "Make sure they can reach the \(feeder)." }
+            post("hungry", "The \(group.lowercased()) are hungry. \(why)", .warning)
+        }
+        if a.thirst < 0.2 {
+            let why = (info?.drinkTiles.isEmpty ?? true) ? "\(place) needs a water trough or a pond." : "Make sure they can reach the water."
+            post("thirsty", "The \(group.lowercased()) are thirsty. \(why)", .warning)
+        }
     }
 
     // MARK: - Behaviour (inside an enclosure)

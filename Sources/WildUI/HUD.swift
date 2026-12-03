@@ -249,6 +249,8 @@ struct HUDRoot: View {
             let w = env.world
             if new.done, let step = Lesson.current(w) {
                 env.session.showToast("Done: \(step.title)")
+                // Put the finished step's tool down so a stray click can't buy or hire a second one.
+                if env.session.tool != .select { env.session.tool = .select }
                 Lesson.advance(w)
                 return
             }

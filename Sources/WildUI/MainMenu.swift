@@ -4,11 +4,13 @@ import WildCore
 
 /// Title screen: pick a scenario or load a save.
 public struct MainMenuView: View {
-    let onNewGame: (ScenarioDef) -> Void
+    let onNewGame: (ScenarioDef, String) -> Void
     let onLoad: (URL) -> Void
-    @State private var saves: [URL]
+    @State private var saves: [SaveInfo]
+    @State private var zooName = ""
+    @FocusState private var naming: Bool
 
-    public init(onNewGame: @escaping (ScenarioDef) -> Void, onLoad: @escaping (URL) -> Void) {
+    public init(onNewGame: @escaping (ScenarioDef, String) -> Void, onLoad: @escaping (URL) -> Void) {
         self.onNewGame = onNewGame
         self.onLoad = onLoad
         _saves = State(initialValue: SaveGame.listSaves())
@@ -36,9 +38,17 @@ public struct MainMenuView: View {
 
                 // Right: scenarios + saves
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Start a new zoo").hudText(15, weight: .bold).foregroundStyle(Theme.inkSoft)
+                    HStack(spacing: 10) {
+                        Text("Start a new zoo").hudText(15, weight: .bold).foregroundStyle(Theme.inkSoft)
+                        Spacer()
+                        TextField("Name your zoo (optional)", text: $zooName)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 12.5, design: .rounded))
+                            .frame(width: 250)
+                            .focused($naming)
+                    }
                     ForEach(Array(ScenarioCatalog.all.enumerated()), id: \.element.id) { i, s in
-                        ScenarioCard(scenario: s, index: i + 1) { onNewGame(s) }
+                        ScenarioCard(scenario: s, index: i + 1, shortcutEnabled: !naming) { onNewGame(s, zooName) }
                     }
                     if saves.isEmpty {
                         Text("Press 1, 2 or 3 to jump straight in. Saved zoos will appear here.")
@@ -48,15 +58,18 @@ public struct MainMenuView: View {
                             Text("Continue").hudText(15, weight: .bold).foregroundStyle(Theme.inkSoft)
                             Spacer()
                             Button {
-                                if let first = saves.first { onLoad(first) }
+                                if let url = saves.first?.url { onLoad(url) }
                             } label: {
                                 Label("Resume latest", systemImage: "play.fill")
                             }
                             .buttonStyle(.hud(.primary))
-                            .keyboardShortcut(.defaultAction)
+                            .keyboardShortcut(naming ? nil : .defaultAction)
                         }
                         .padding(.top, 6)
-                        SaveList(saves: saves, maxHeight: 132, onLoad: onLoad)
+                        SaveList(saves: saves, maxHeight: 132, onLoad: onLoad, onDelete: { info in
+                            SaveGame.delete(info)
+                            saves = SaveGame.listSaves()
+                        })
                             .frame(width: 560)
                     }
                 }
@@ -185,6 +198,8 @@ private struct Vignette: View {
 private struct ScenarioCard: View {
     let scenario: ScenarioDef
     let index: Int
+    /// Off while the zoo-name field is being typed in, so "1" types a 1 instead of starting a game.
+    var shortcutEnabled = true
     let action: () -> Void
     @State private var hovered = false
 
@@ -246,7 +261,7 @@ private struct ScenarioCard: View {
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .animation(.easeOut(duration: 0.14), value: hovered)
-        .keyboardShortcut(KeyEquivalent(Character("\(index)")), modifiers: [])
+        .keyboardShortcut(shortcutEnabled ? KeyboardShortcut(KeyEquivalent(Character("\(index)")), modifiers: []) : nil)
         .help("Start \(s.name) (\(index))")
     }
 

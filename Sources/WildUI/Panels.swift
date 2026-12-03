@@ -363,7 +363,7 @@ struct ScenarioBanner: View {
 struct PauseMenu: View {
     let env: HUDEnv
     @State private var showLoad = false
-    @State private var saves: [URL] = []
+    @State private var saves: [SaveInfo] = []
     @State private var confirmQuit = false
 
     var body: some View {
@@ -371,6 +371,16 @@ struct PauseMenu: View {
             VStack(spacing: 2) {
                 Text("Paused").hudText(22, weight: .heavy)
                 Text("\(env.world.scenario.name) · \(env.world.clock.displayDate)").hudText(11.5).foregroundStyle(Theme.inkSoft)
+            }
+            .padding(.bottom, 4)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Zoo name").hudText(10.5, weight: .bold).foregroundStyle(Theme.inkFaint)
+                TextField("Name your zoo", text: Binding(get: { env.world.zooName },
+                                                         set: { env.world.zooName = $0 }))
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 12.5, design: .rounded))
+                    .onSubmit { env.actions.save(); refreshSaves() }
             }
             .padding(.bottom, 4)
 
@@ -418,11 +428,13 @@ struct PauseMenu: View {
     }
 }
 
-/// A list of save files (shared by the pause menu and the title screen).
+/// The saved zoos, newest first: title and when each was last saved (shared by the pause menu and the title screen).
 struct SaveList: View {
-    let saves: [URL]
+    let saves: [SaveInfo]
     var maxHeight: CGFloat = 180
     let onLoad: (URL) -> Void
+    var onDelete: ((SaveInfo) -> Void)? = nil
+    @State private var pendingDelete: SaveInfo?
 
     private static let dateFormatter: DateFormatter = {
         let f = DateFormatter()
@@ -440,29 +452,48 @@ struct SaveList: View {
             } else {
                 HUDScroll(maxHeight: maxHeight) {
                     VStack(spacing: 1) {
-                        ForEach(saves, id: \.self) { url in
-                            Button { onLoad(url) } label: {
-                                HStack {
-                                    Image(systemName: "leaf.fill").font(.system(size: 10)).foregroundStyle(Theme.leaf)
-                                    VStack(alignment: .leading, spacing: 0) {
-                                        Text(url.deletingPathExtension().lastPathComponent).hudText(11.5, weight: .semibold).lineLimit(1)
-                                        if let d = modified(url) {
-                                            Text(Self.dateFormatter.string(from: d)).hudText(10).foregroundStyle(Theme.inkFaint)
+                        ForEach(saves) { info in
+                            HStack(spacing: 4) {
+                                Button { if let u = info.url { onLoad(u) } } label: {
+                                    HStack {
+                                        Image(systemName: "leaf.fill").font(.system(size: 10)).foregroundStyle(Theme.leaf)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(info.title).hudText(12, weight: .semibold).lineLimit(1)
+                                            Text(subtitle(info)).hudText(10).foregroundStyle(Theme.inkFaint).lineLimit(1)
                                         }
+                                        Spacer()
                                     }
-                                    Spacer()
+                                    .frame(maxWidth: .infinity)
                                 }
-                                .frame(maxWidth: .infinity)
+                                .buttonStyle(.hud(.ghost))
+                                if onDelete != nil {
+                                    Button { pendingDelete = info } label: {
+                                        Image(systemName: "trash").font(.system(size: 10.5))
+                                    }
+                                    .buttonStyle(.hud(.ghost))
+                                    .help("Delete this save")
+                                }
                             }
-                            .buttonStyle(.hud(.ghost))
                         }
                     }
                 }
             }
         }
+        .confirmationDialog("Delete \u{201C}\(pendingDelete?.title ?? "")\u{201D}?",
+                            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
+            Button("Delete", role: .destructive) {
+                if let p = pendingDelete { onDelete?(p) }
+                pendingDelete = nil
+            }
+        } message: {
+            Text("This can't be undone.")
+        }
     }
 
-    private func modified(_ url: URL) -> Date? {
-        try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+    private func subtitle(_ info: SaveInfo) -> String {
+        var parts = ["Saved \(Self.dateFormatter.string(from: info.savedAt))"]
+        if !info.scenarioName.isEmpty { parts.append(info.scenarioName) }
+        if !info.gameDate.isEmpty { parts.append(info.gameDate) }
+        return parts.joined(separator: " · ")
     }
 }

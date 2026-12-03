@@ -17,6 +17,10 @@ public final class GameWorld: Codable {
     public var finance: Finance
     public var clock = ZooClock()
     public var scenario: ScenarioDef
+    /// The player's title for this zoo (shown in the save list; need not be unique).
+    public var zooName: String = ""
+    /// Stable id for this zoo's save slot, so saving overwrites only its own file.
+    public var zooId: String = UUID().uuidString
     /// 0...100, recomputed by WildSim.
     public var zooRating: Double = 50
     /// Tiles where guests appear/leave. The entrance gate object sits on `entranceTile`.
@@ -52,6 +56,7 @@ public final class GameWorld: Codable {
     enum CodingKeys: String, CodingKey {
         case width, height, terrain, fences, objects, animals, guests, staff, enclosures, litter, messages
         case finance, clock, scenario, zooRating, entranceTile, totalVisitors, goalsMet, scenarioFailed, nextId
+        case zooName, zooId
     }
 
     public init(from decoder: Decoder) throws {
@@ -76,6 +81,8 @@ public final class GameWorld: Codable {
         goalsMet = try c.decode(Bool.self, forKey: .goalsMet)
         scenarioFailed = try c.decode(Bool.self, forKey: .scenarioFailed)
         nextId = try c.decode(Int.self, forKey: .nextId)
+        zooName = try c.decodeIfPresent(String.self, forKey: .zooName) ?? scenario.name
+        zooId = try c.decodeIfPresent(String.self, forKey: .zooId) ?? UUID().uuidString
         rebuildIndexes()
     }
 
@@ -98,6 +105,8 @@ public final class GameWorld: Codable {
         try c.encode(zooRating, forKey: .zooRating)
         try c.encode(entranceTile, forKey: .entranceTile)
         try c.encode(totalVisitors, forKey: .totalVisitors)
+        try c.encode(zooName, forKey: .zooName)
+        try c.encode(zooId, forKey: .zooId)
         try c.encode(goalsMet, forKey: .goalsMet)
         try c.encode(scenarioFailed, forKey: .scenarioFailed)
         try c.encode(nextId, forKey: .nextId)

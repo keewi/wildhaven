@@ -36,8 +36,11 @@ final class GameHost {
         screen = .playing
     }
 
-    func newGame(_ def: ScenarioDef) {
-        start(ScenarioFactory.make(def, seed: UInt64.random(in: 1...UInt64.max)))
+    func newGame(_ def: ScenarioDef, name: String) {
+        let world = ScenarioFactory.make(def, seed: UInt64.random(in: 1...UInt64.max))
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        world.zooName = trimmed.isEmpty ? def.name : trimmed
+        start(world)
     }
 
     func load(_ url: URL) {
@@ -50,10 +53,9 @@ final class GameHost {
 
     func save() {
         guard let world = engine?.world else { return }
-        let name = "\(world.scenario.name) \(world.clock.displayDate)"
         do {
-            _ = try SaveGame.save(world, name: name)
-            session.showToast("Game saved")
+            let info = try SaveGame.save(world)
+            session.showToast("Saved \u{201C}\(info.title)\u{201D}")
         } catch {
             session.showToast("Couldn't save the game.")
         }
@@ -68,13 +70,13 @@ final class GameHost {
 }
 
 struct RootView: View {
-    @State private var host = GameHost()
+    let host: GameHost
 
     var body: some View {
         Group {
             switch host.screen {
             case .menu:
-                MainMenuView(onNewGame: { host.newGame($0) }, onLoad: { host.load($0) })
+                MainMenuView(onNewGame: { host.newGame($0, name: $1) }, onLoad: { host.load($0) })
             case .playing:
                 if let scene = host.scene, let engine = host.engine, let controller = host.controller {
                     ZStack {
@@ -105,11 +107,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct WildhavenApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    @State private var host = GameHost()
 
     var body: some Scene {
         WindowGroup("Wildhaven") {
-            RootView()
+            RootView(host: host)
         }
         .windowStyle(.hiddenTitleBar)
+        .commands {
+            CommandGroup(replacing: .saveItem) {
+                Button("Save Zoo") { host.save() }
+                    .keyboardShortcut("s")
+                    .disabled(host.screen != .playing)
+            }
+        }
     }
 }

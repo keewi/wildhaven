@@ -1,0 +1,254 @@
+import Foundation
+
+/// The complete, saveable state of one zoo. Everything runs on the main thread.
+public final class GameWorld: Codable {
+    public let width: Int
+    public let height: Int
+    public private(set) var terrain: [Terrain]
+    public private(set) var fences: [EdgeKey: Fence] = [:]
+    public private(set) var objects: [Int: PlacedObject] = [:]
+    public var animals: [Int: Animal] = [:]
+    public var guests: [Int: Guest] = [:]
+    public var staff: [Int: Staff] = [:]
+    public var enclosures: [Int: Enclosure] = [:]
+    public var litter: [Int: Litter] = [:]
+    public var messages: [GameMessage] = []
+
+    public var finance: Finance
+    public var clock = ZooClock()
+    public var scenario: ScenarioDef
+    /// 0...100, recomputed by WildSim.
+    public var zooRating: Double = 50
+    /// Tiles where guests appear/leave. The entrance gate object sits on `entranceTile`.
+    public var entranceTile: TilePos
+    /// Total guests who have ever visited.
+    public var totalVisitors: Int = 0
+    public var goalsMet: Bool = false
+    public var scenarioFailed: Bool = false
+
+    private var nextId: Int = 1
+
+    // Revision counters let the renderer redraw only what changed.
+    public private(set) var terrainRevision: Int = 0
+    public private(set) var fenceRevision: Int = 0
+    public private(set) var objectRevision: Int = 0
+    public var enclosureRevision: Int = 0
+
+    // Derived indexes (not saved).
+    public private(set) var objectAt: [TilePos: Int] = [:]
+    public private(set) var enclosureAt: [TilePos: Int] = [:]
+
+    public init(scenario: ScenarioDef, fill: Terrain = .grass) {
+        self.width = scenario.mapWidth
+        self.height = scenario.mapHeight
+        self.terrain = Array(repeating: fill, count: scenario.mapWidth * scenario.mapHeight)
+        self.finance = Finance(cash: scenario.startingCash)
+        self.scenario = scenario
+        self.entranceTile = TilePos(scenario.mapWidth / 2, scenario.mapHeight - 1)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case width, height, terrain, fences, objects, animals, guests, staff, enclosures, litter, messages
+        case finance, clock, scenario, zooRating, entranceTile, totalVisitors, goalsMet, scenarioFailed, nextId
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        width = try c.decode(Int.self, forKey: .width)
+        height = try c.decode(Int.self, forKey: .height)
+        terrain = try c.decode([Terrain].self, forKey: .terrain)
+        fences = try c.decode([EdgeKey: Fence].self, forKey: .fences)
+        objects = try c.decode([Int: PlacedObject].self, forKey: .objects)
+        animals = try c.decode([Int: Animal].self, forKey: .animals)
+        guests = try c.decode([Int: Guest].self, forKey: .guests)
+        staff = try c.decode([Int: Staff].self, forKey: .staff)
+        enclosures = try c.decode([Int: Enclosure].self, forKey: .enclosures)
+        litter = try c.decode([Int: Litter].self, forKey: .litter)
+        messages = try c.decode([GameMessage].self, forKey: .messages)
+        finance = try c.decode(Finance.self, forKey: .finance)
+        clock = try c.decode(ZooClock.self, forKey: .clock)
+        scenario = try c.decode(ScenarioDef.self, forKey: .scenario)
+        zooRating = try c.decode(Double.self, forKey: .zooRating)
+        entranceTile = try c.decode(TilePos.self, forKey: .entranceTile)
+        totalVisitors = try c.decode(Int.self, forKey: .totalVisitors)
+        goalsMet = try c.decode(Bool.self, forKey: .goalsMet)
+        scenarioFailed = try c.decode(Bool.self, forKey: .scenarioFailed)
+        nextId = try c.decode(Int.self, forKey: .nextId)
+        rebuildIndexes()
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(width, forKey: .width)
+        try c.encode(height, forKey: .height)
+        try c.encode(terrain, forKey: .terrain)
+        try c.encode(fences, forKey: .fences)
+        try c.encode(objects, forKey: .objects)
+        try c.encode(animals, forKey: .animals)
+        try c.encode(guests, forKey: .guests)
+        try c.encode(staff, forKey: .staff)
+        try c.encode(enclosures, forKey: .enclosures)
+        try c.encode(litter, forKey: .litter)
+        try c.encode(messages, forKey: .messages)
+        try c.encode(finance, forKey: .finance)
+        try c.encode(clock, forKey: .clock)
+        try c.encode(scenario, forKey: .scenario)
+        try c.encode(zooRating, forKey: .zooRating)
+        try c.encode(entranceTile, forKey: .entranceTile)
+        try c.encode(totalVisitors, forKey: .totalVisitors)
+        try c.encode(goalsMet, forKey: .goalsMet)
+        try c.encode(scenarioFailed, forKey: .scenarioFailed)
+        try c.encode(nextId, forKey: .nextId)
+    }
+
+    // MARK: Ids & messages
+
+    public func makeId() -> Int {
+        defer { nextId += 1 }
+        return nextId
+    }
+
+    public func post(_ text: String, kind: GameMessage.Kind = .info, subject: EntityRef? = nil) {
+        messages.append(GameMessage(id: makeId(), day: clock.day, kind: kind, text: text, subject: subject))
+        if messages.count > 200 { messages.removeFirst(messages.count - 200) }
+    }
+
+    // MARK: Terrain
+
+    public func inBounds(_ p: TilePos) -> Bool { p.x >= 0 && p.y >= 0 && p.x < width && p.y < height }
+
+    public func terrain(at p: TilePos) -> Terrain? {
+        inBounds(p) ? terrain[p.y * width + p.x] : nil
+    }
+
+    public func setTerrain(_ t: Terrain, at p: TilePos) {
+        guard inBounds(p) else { return }
+        let i = p.y * width + p.x
+        if terrain[i] != t {
+            terrain[i] = t
+            terrainRevision += 1
+        }
+    }
+
+    public func isPath(_ p: TilePos) -> Bool { terrain(at: p) == .path }
+
+    // MARK: Fences
+
+    public func fence(at e: EdgeKey) -> Fence? { fences[e] }
+
+    public func fence(between a: TilePos, _ b: TilePos) -> Fence? {
+        guard let e = EdgeKey.between(a, b) else { return nil }
+        return fences[e]
+    }
+
+    public func setFence(_ f: Fence?, at e: EdgeKey) {
+        fences[e] = f
+        fenceRevision += 1
+    }
+
+    /// Update fence health without bumping the revision on every tiny decay step;
+    /// the revision only changes when the fence crosses the "damaged" or "broken" thresholds.
+    public func setFenceHealth(_ health: Double, at e: EdgeKey) {
+        guard var f = fences[e] else { return }
+        let before = Self.fenceVisualState(f.health)
+        f.health = max(0, min(1, health))
+        fences[e] = f
+        if Self.fenceVisualState(f.health) != before { fenceRevision += 1 }
+    }
+
+    /// 0 = fine, 1 = damaged (< 0.4), 2 = broken.
+    public static func fenceVisualState(_ h: Double) -> Int { h <= 0 ? 2 : (h < 0.4 ? 1 : 0) }
+
+    /// True if an intact fence blocks movement between two adjacent tiles.
+    public func isBlocked(_ a: TilePos, _ b: TilePos) -> Bool {
+        if let f = fence(between: a, b), !f.isBroken { return true }
+        return false
+    }
+
+    // MARK: Objects
+
+    public func object(at p: TilePos) -> PlacedObject? {
+        guard let id = objectAt[p] else { return nil }
+        return objects[id]
+    }
+
+    public func addObject(_ o: PlacedObject) {
+        objects[o.id] = o
+        for t in o.tiles { objectAt[t] = o.id }
+        objectRevision += 1
+    }
+
+    public func removeObject(_ id: Int) {
+        guard let o = objects.removeValue(forKey: id) else { return }
+        for t in o.tiles where objectAt[t] == id { objectAt[t] = nil }
+        objectRevision += 1
+    }
+
+    public func objects(in category: ObjectCategory) -> [PlacedObject] {
+        objects.values.filter { $0.def?.category == category }
+    }
+
+    // MARK: Enclosures
+
+    public func enclosure(at p: TilePos) -> Enclosure? {
+        guard let id = enclosureAt[p] else { return nil }
+        return enclosures[id]
+    }
+
+    /// Replace all enclosures (called by WildSim after fences or terrain change).
+    public func setEnclosures(_ list: [Enclosure]) {
+        enclosures = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
+        rebuildEnclosureIndex()
+        enclosureRevision += 1
+    }
+
+    public func rebuildIndexes() {
+        objectAt = [:]
+        for o in objects.values { for t in o.tiles { objectAt[t] = o.id } }
+        rebuildEnclosureIndex()
+    }
+
+    private func rebuildEnclosureIndex() {
+        enclosureAt = [:]
+        for e in enclosures.values { for t in e.tiles { enclosureAt[t] = e.id } }
+    }
+
+    // MARK: Walkability
+
+    /// Guests walk only on path tiles, never through intact fences.
+    public func guestCanStep(from a: TilePos, to b: TilePos) -> Bool {
+        isPath(b) && !isBlocked(a, b)
+    }
+
+    /// Staff walk on any land tile (they use keeper gates, so fences don't block them).
+    public func staffCanStep(from a: TilePos, to b: TilePos) -> Bool {
+        guard let t = terrain(at: b) else { return false }
+        if t == .water { return false }
+        if let o = object(at: b), let c = o.def?.category, c.isGuestBuilding { return false }
+        return true
+    }
+
+    /// Animals stay on their side of fences; only swimmers enter water.
+    public func animalCanStep(from a: TilePos, to b: TilePos, species: SpeciesDef) -> Bool {
+        guard let t = terrain(at: b) else { return false }
+        if isBlocked(a, b) { return false }
+        if t == .water && !species.swims { return false }
+        if t == .path { return false }
+        if let o = object(at: b), let c = o.def?.category, c != .scenery && c != .enrichment && c != .shelter { return false }
+        return true
+    }
+
+    // MARK: Queries
+
+    public var activeGuests: [Guest] { guests.values.filter { $0.state != .gone } }
+
+    public var averageAnimalHappiness: Double {
+        let a = animals.values
+        guard !a.isEmpty else { return 0 }
+        return a.map(\.happiness).reduce(0, +) / Double(a.count)
+    }
+
+    public var exhibitedSpecies: Set<String> {
+        Set(animals.values.filter { $0.enclosureId != nil }.map(\.speciesId))
+    }
+}

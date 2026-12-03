@@ -1,0 +1,332 @@
+import Foundation
+
+// MARK: - Terrain
+
+public enum Terrain: String, Codable, Sendable, CaseIterable {
+    case grass, savanna, dirt, sand, rock, snow, water, path
+
+    public var displayName: String {
+        switch self {
+        case .grass: return "Grass"
+        case .savanna: return "Savanna grass"
+        case .dirt: return "Dirt"
+        case .sand: return "Sand"
+        case .rock: return "Rocky ground"
+        case .snow: return "Snow"
+        case .water: return "Water"
+        case .path: return "Path"
+        }
+    }
+
+    /// Cost to paint one tile.
+    public var cost: Double {
+        switch self {
+        case .grass, .dirt: return 5
+        case .savanna, .sand: return 8
+        case .rock, .snow: return 12
+        case .water: return 20
+        case .path: return 15
+        }
+    }
+
+    /// Terrains shown in the terrain palette (path has its own tool).
+    public static let paintable: [Terrain] = [.grass, .savanna, .dirt, .sand, .rock, .snow, .water]
+}
+
+// MARK: - Fences
+
+public enum FenceType: String, Codable, Sendable, CaseIterable {
+    case wood, chainLink, stone, glass
+
+    public var displayName: String {
+        switch self {
+        case .wood: return "Wooden fence"
+        case .chainLink: return "Chain-link fence"
+        case .stone: return "Stone wall"
+        case .glass: return "Glass barrier"
+        }
+    }
+
+    public var cost: Double {
+        switch self {
+        case .wood: return 40
+        case .chainLink: return 60
+        case .stone: return 90
+        case .glass: return 120
+        }
+    }
+
+    /// Health lost per game day (fences decay; maintenance workers repair them).
+    public var decayPerDay: Double {
+        switch self {
+        case .wood: return 0.012
+        case .chainLink: return 0.008
+        case .stone: return 0.004
+        case .glass: return 0.006
+        }
+    }
+
+    /// Strength class. Animals with a higher `escapeStrength` than this can break through weak fences.
+    public var strength: Int {
+        switch self {
+        case .wood: return 1
+        case .chainLink: return 2
+        case .stone: return 3
+        case .glass: return 2
+        }
+    }
+
+    /// Guests can see through low/clear barriers, which improves viewing.
+    public var guestsCanSeeThrough: Bool { self != .stone }
+}
+
+// MARK: - Placeable objects
+
+public enum ObjectCategory: String, Codable, Sendable, CaseIterable {
+    case scenery      // trees, rocks, bushes: decorate enclosures and paths
+    case shelter      // animal shelters/caves
+    case enrichment   // animal toys
+    case foodStand
+    case drinkStand
+    case giftShop
+    case restroom
+    case bench
+    case trashCan
+    case entrance
+
+    /// Guest buildings must be placed on a non-path tile next to a path tile.
+    public var isGuestBuilding: Bool {
+        switch self {
+        case .foodStand, .drinkStand, .giftShop, .restroom: return true
+        default: return false
+        }
+    }
+
+    /// Benches and trash cans go directly on path tiles; guests walk past them.
+    public var isPathFurniture: Bool { self == .bench || self == .trashCan }
+}
+
+public struct ObjectDef: Codable, Sendable, Hashable, Identifiable {
+    public var id: String
+    public var name: String
+    public var category: ObjectCategory
+    public var cost: Double
+    public var upkeepPerMonth: Double
+    /// Price a guest pays for one purchase (food, drink, souvenir). 0 if nothing is sold.
+    public var salePrice: Double
+    /// Footprint in tiles (all v1 objects are 1×1).
+    public var width: Int = 1
+    public var height: Int = 1
+    /// How much this object adds to guests' enjoyment of the area around it (0...1).
+    public var appeal: Double
+
+    public init(id: String, name: String, category: ObjectCategory, cost: Double, upkeepPerMonth: Double = 0,
+                salePrice: Double = 0, appeal: Double = 0.1) {
+        self.id = id
+        self.name = name
+        self.category = category
+        self.cost = cost
+        self.upkeepPerMonth = upkeepPerMonth
+        self.salePrice = salePrice
+        self.appeal = appeal
+    }
+}
+
+public enum ObjectCatalog {
+    public static let all: [ObjectDef] = [
+        // Scenery
+        ObjectDef(id: "acacia", name: "Acacia tree", category: .scenery, cost: 150, appeal: 0.15),
+        ObjectDef(id: "oak", name: "Leafy tree", category: .scenery, cost: 120, appeal: 0.12),
+        ObjectDef(id: "pine", name: "Pine tree", category: .scenery, cost: 120, appeal: 0.12),
+        ObjectDef(id: "palm", name: "Palm tree", category: .scenery, cost: 160, appeal: 0.15),
+        ObjectDef(id: "bush", name: "Bush", category: .scenery, cost: 50, appeal: 0.08),
+        ObjectDef(id: "tallGrass", name: "Tall grass", category: .scenery, cost: 30, appeal: 0.05),
+        ObjectDef(id: "boulder", name: "Boulder", category: .scenery, cost: 80, appeal: 0.08),
+        ObjectDef(id: "iceRock", name: "Ice rock", category: .scenery, cost: 200, appeal: 0.12),
+        ObjectDef(id: "flowerBed", name: "Flower bed", category: .scenery, cost: 70, appeal: 0.2),
+        // Animal facilities
+        ObjectDef(id: "shelter", name: "Animal shelter", category: .shelter, cost: 600, upkeepPerMonth: 10, appeal: 0.05),
+        ObjectDef(id: "rockCave", name: "Rock cave", category: .shelter, cost: 800, upkeepPerMonth: 10, appeal: 0.1),
+        ObjectDef(id: "logToy", name: "Log pile", category: .enrichment, cost: 250, appeal: 0.05),
+        ObjectDef(id: "ballToy", name: "Big ball", category: .enrichment, cost: 300, appeal: 0.08),
+        // Guest buildings
+        ObjectDef(id: "snackStand", name: "Snack stand", category: .foodStand, cost: 1200, upkeepPerMonth: 120, salePrice: 4, appeal: 0.1),
+        ObjectDef(id: "drinkStand", name: "Drink stand", category: .drinkStand, cost: 1000, upkeepPerMonth: 100, salePrice: 3, appeal: 0.1),
+        ObjectDef(id: "giftShop", name: "Gift shop", category: .giftShop, cost: 2500, upkeepPerMonth: 200, salePrice: 9, appeal: 0.15),
+        ObjectDef(id: "restroom", name: "Restroom", category: .restroom, cost: 1500, upkeepPerMonth: 80, appeal: 0),
+        ObjectDef(id: "bench", name: "Bench", category: .bench, cost: 100, upkeepPerMonth: 2, appeal: 0.05),
+        ObjectDef(id: "trashCan", name: "Trash can", category: .trashCan, cost: 60, upkeepPerMonth: 2, appeal: 0),
+        ObjectDef(id: "entranceGate", name: "Zoo entrance", category: .entrance, cost: 0, appeal: 0.2),
+    ]
+
+    private static let byId: [String: ObjectDef] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+
+    public static func def(_ id: String) -> ObjectDef? { byId[id] }
+
+    /// Objects shown in the build palette (the entrance is pre-placed and cannot be bought).
+    public static var buildable: [ObjectDef] { all.filter { $0.category != .entrance } }
+}
+
+// MARK: - Species
+
+public struct SpeciesDef: Codable, Sendable, Hashable, Identifiable {
+    public var id: String
+    public var name: String
+    public var cost: Double
+    /// Preferred share of each terrain inside the enclosure. Values sum to ~1.
+    public var terrainPrefs: [Terrain: Double]
+    /// Minimum enclosure tiles needed per animal.
+    public var tilesPerAnimal: Int
+    /// Preferred group size range.
+    public var groupMin: Int
+    public var groupMax: Int
+    /// Object ids this species likes having in its enclosure.
+    public var likedObjects: [String]
+    /// The weakest fence this species respects. If a fence's strength is lower, unhappy animals may break it.
+    public var minFenceStrength: Int
+    /// Can enter water tiles.
+    public var swims: Bool
+    /// How much guests love seeing this animal (0...1).
+    public var popularity: Double
+    /// Walking speed in tiles per game-second.
+    public var walkSpeed: Double
+    public var lifespanYears: Double
+    public var gestationDays: Double
+    /// Monthly food cost per animal.
+    public var foodCostPerMonth: Double
+    /// One-line description for the adopt panel.
+    public var blurb: String
+}
+
+public enum SpeciesCatalog {
+    public static let all: [SpeciesDef] = [
+        SpeciesDef(id: "elephant", name: "Elephant", cost: 9000,
+                   terrainPrefs: [.savanna: 0.6, .dirt: 0.25, .water: 0.15],
+                   tilesPerAnimal: 30, groupMin: 2, groupMax: 6, likedObjects: ["acacia", "boulder", "logToy"],
+                   minFenceStrength: 3, swims: true, popularity: 0.95, walkSpeed: 0.7, lifespanYears: 60,
+                   gestationDays: 120, foodCostPerMonth: 300,
+                   blurb: "Gentle giants who need lots of room, a waterhole and company."),
+        SpeciesDef(id: "lion", name: "Lion", cost: 6500,
+                   terrainPrefs: [.savanna: 0.7, .dirt: 0.15, .rock: 0.15],
+                   tilesPerAnimal: 20, groupMin: 2, groupMax: 5, likedObjects: ["acacia", "boulder", "rockCave"],
+                   minFenceStrength: 2, swims: false, popularity: 0.9, walkSpeed: 0.9, lifespanYears: 15,
+                   gestationDays: 60, foodCostPerMonth: 220,
+                   blurb: "Spend most of the day lounging, so give them shade and rocks."),
+        SpeciesDef(id: "zebra", name: "Zebra", cost: 2500,
+                   terrainPrefs: [.savanna: 0.75, .dirt: 0.15, .water: 0.1],
+                   tilesPerAnimal: 12, groupMin: 3, groupMax: 10, likedObjects: ["acacia", "tallGrass"],
+                   minFenceStrength: 1, swims: false, popularity: 0.6, walkSpeed: 1.1, lifespanYears: 25,
+                   gestationDays: 90, foodCostPerMonth: 80,
+                   blurb: "Herd animals that feel safest in a group."),
+        SpeciesDef(id: "giraffe", name: "Giraffe", cost: 7000,
+                   terrainPrefs: [.savanna: 0.8, .dirt: 0.2],
+                   tilesPerAnimal: 25, groupMin: 2, groupMax: 6, likedObjects: ["acacia", "palm"],
+                   minFenceStrength: 2, swims: false, popularity: 0.85, walkSpeed: 0.8, lifespanYears: 25,
+                   gestationDays: 110, foodCostPerMonth: 150,
+                   blurb: "Tall browsers that love acacia trees."),
+        SpeciesDef(id: "penguin", name: "Penguin", cost: 1500,
+                   terrainPrefs: [.snow: 0.5, .water: 0.35, .rock: 0.15],
+                   tilesPerAnimal: 4, groupMin: 4, groupMax: 16, likedObjects: ["iceRock", "ballToy"],
+                   minFenceStrength: 1, swims: true, popularity: 0.8, walkSpeed: 0.6, lifespanYears: 20,
+                   gestationDays: 40, foodCostPerMonth: 40,
+                   blurb: "Social swimmers that need snow and cold water. Use a glass barrier for the best view."),
+    ]
+
+    private static let byId: [String: SpeciesDef] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+
+    public static func def(_ id: String) -> SpeciesDef? { byId[id] }
+}
+
+// MARK: - Staff
+
+public enum StaffRole: String, Codable, Sendable, CaseIterable {
+    case keeper, maintenance
+
+    public var displayName: String {
+        switch self {
+        case .keeper: return "Zookeeper"
+        case .maintenance: return "Maintenance worker"
+        }
+    }
+
+    public var salaryPerMonth: Double {
+        switch self {
+        case .keeper: return 1200
+        case .maintenance: return 900
+        }
+    }
+
+    public var blurb: String {
+        switch self {
+        case .keeper: return "Feeds animals and cleans enclosures."
+        case .maintenance: return "Repairs fences, empties trash and picks up litter."
+        }
+    }
+}
+
+// MARK: - Scenarios
+
+public struct ScenarioGoal: Codable, Sendable, Hashable {
+    public enum Kind: String, Codable, Sendable {
+        case zooRating        // reach rating >= target (0...100)
+        case guestsInZoo      // have >= target guests at once
+        case cash             // have >= target cash
+        case speciesCount     // exhibit >= target different species
+        case animalHappiness  // average animal happiness >= target (0...100)
+    }
+
+    public var kind: Kind
+    public var target: Double
+
+    public init(_ kind: Kind, _ target: Double) {
+        self.kind = kind
+        self.target = target
+    }
+
+    public var description: String {
+        switch kind {
+        case .zooRating: return "Reach a zoo rating of \(Int(target))"
+        case .guestsInZoo: return "Have \(Int(target)) guests in the zoo"
+        case .cash: return "Have $\(Int(target)) in the bank"
+        case .speciesCount: return "Exhibit \(Int(target)) different species"
+        case .animalHappiness: return "Keep average animal happiness at \(Int(target))%"
+        }
+    }
+}
+
+public struct ScenarioDef: Codable, Sendable, Hashable, Identifiable {
+    public var id: String
+    public var name: String
+    public var blurb: String
+    public var startingCash: Double
+    public var mapWidth: Int
+    public var mapHeight: Int
+    public var goals: [ScenarioGoal]
+    /// Days allowed to meet all goals; nil for sandbox.
+    public var deadlineDays: Double?
+    /// Species available to adopt (empty = all).
+    public var allowedSpecies: [String]
+    /// Pre-built starter content.
+    public var starterKit: Bool
+}
+
+public enum ScenarioCatalog {
+    public static let all: [ScenarioDef] = [
+        ScenarioDef(id: "firstSteps", name: "First steps",
+                    blurb: "A quiet patch of land and a small budget. Build your first exhibit and welcome your first guests.",
+                    startingCash: 40_000, mapWidth: 48, mapHeight: 48,
+                    goals: [ScenarioGoal(.speciesCount, 2), ScenarioGoal(.guestsInZoo, 40), ScenarioGoal(.zooRating, 50)],
+                    deadlineDays: 360, allowedSpecies: ["zebra", "penguin", "lion"], starterKit: true),
+        ScenarioDef(id: "savannaDreams", name: "Savanna dreams",
+                    blurb: "Create a thriving African savanna area with happy elephants and giraffes.",
+                    startingCash: 70_000, mapWidth: 64, mapHeight: 64,
+                    goals: [ScenarioGoal(.speciesCount, 4), ScenarioGoal(.animalHappiness, 75), ScenarioGoal(.zooRating, 65)],
+                    deadlineDays: 720, allowedSpecies: [], starterKit: true),
+        ScenarioDef(id: "sandbox", name: "Sandbox",
+                    blurb: "Lots of money, lots of land and no goals. Build the zoo you want.",
+                    startingCash: 500_000, mapWidth: 80, mapHeight: 80,
+                    goals: [], deadlineDays: nil, allowedSpecies: [], starterKit: false),
+    ]
+
+    public static func def(_ id: String) -> ScenarioDef? { all.first { $0.id == id } }
+}

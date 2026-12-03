@@ -1,0 +1,115 @@
+import AppKit
+import SpriteKit
+import SwiftUI
+import WildAnimals
+import WildArt
+import WildCore
+import WildPeople
+import WildRender
+import WildSim
+import WildUI
+
+/// Owns the running game and switches between the title screen and play.
+@Observable
+final class GameHost {
+    enum Screen { case menu, playing }
+
+    var screen: Screen = .menu
+    private(set) var engine: GameEngine?
+    private(set) var scene: GameScene?
+    private(set) var controller: ZooController?
+    let session = SessionState()
+
+    func start(_ world: GameWorld) {
+        let engine = GameEngine(world: world)
+        engine.session = session
+        for s in SimModule.systems() { engine.add(s) }
+        for s in AnimalsModule.systems() { engine.add(s) }
+        for s in PeopleModule.systems() { engine.add(s) }
+        let controller = ZooController(world: world)
+        session.tool = .select
+        session.selection = nil
+        session.speed = .normal
+        self.engine = engine
+        self.controller = controller
+        self.scene = GameScene(engine: engine, session: session, commands: controller)
+        screen = .playing
+    }
+
+    func newGame(_ def: ScenarioDef) {
+        start(ScenarioFactory.make(def, seed: UInt64.random(in: 1...UInt64.max)))
+    }
+
+    func load(_ url: URL) {
+        do {
+            start(try SaveGame.load(url))
+        } catch {
+            session.showToast("Couldn't load that save.")
+        }
+    }
+
+    func save() {
+        guard let world = engine?.world else { return }
+        let name = "\(world.scenario.name) \(world.clock.displayDate)"
+        do {
+            _ = try SaveGame.save(world, name: name)
+            session.showToast("Game saved")
+        } catch {
+            session.showToast("Couldn't save the game.")
+        }
+    }
+
+    func quitToMenu() {
+        scene = nil
+        engine = nil
+        controller = nil
+        screen = .menu
+    }
+}
+
+struct RootView: View {
+    @State private var host = GameHost()
+
+    var body: some View {
+        Group {
+            switch host.screen {
+            case .menu:
+                MainMenuView(onNewGame: { host.newGame($0) }, onLoad: { host.load($0) })
+            case .playing:
+                if let scene = host.scene, let engine = host.engine, let controller = host.controller {
+                    ZStack {
+                        SpriteView(scene: scene, preferredFramesPerSecond: 60, options: [.ignoresSiblingOrder])
+                            .ignoresSafeArea()
+                        HUDView(engine: engine, session: host.session, commands: controller,
+                                actions: HUDActions(save: { host.save() },
+                                                    load: { host.load($0) },
+                                                    quitToMenu: { host.quitToMenu() }))
+                    }
+                }
+            }
+        }
+        .frame(minWidth: 1100, minHeight: 720)
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        SpriteFactory.shared.preload()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+@main
+struct WildhavenApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+
+    var body: some Scene {
+        WindowGroup("Wildhaven") {
+            RootView()
+        }
+        .windowStyle(.hiddenTitleBar)
+    }
+}

@@ -1,0 +1,53 @@
+import Foundation
+
+/// Poses an animal sprite can be drawn in. Walk/swim have several frames; the rest are single frames
+/// unless the art module says otherwise via `SpriteKey.frameCount`.
+public enum AnimalPose: String, Codable, Sendable, CaseIterable {
+    case stand, walk, eat, sleep, swim
+}
+
+public enum PersonPose: String, Codable, Sendable, CaseIterable {
+    case stand, walk, sit, work
+}
+
+public enum PersonKind: Hashable, Codable, Sendable {
+    case guest(look: Int)   // 0..<8
+    case staff(StaffRole)
+}
+
+public enum UIIcon: String, Codable, Sendable, CaseIterable {
+    case cash, rating, guests, calendar, animalHappiness, terrain, path, fence, scenery, buildings,
+         animals, staff, bulldoze, select, finances, goals, save, pause, play, fast, fastest, food, warning
+}
+
+/// The contract between game code and WildArt. Every visual the game draws is requested by key.
+public enum SpriteKey: Hashable {
+    /// Ground tile diamond. `variant` 0..<4 gives subtle painterly variation.
+    case terrain(Terrain, variant: Int)
+    /// A fence segment on a north (top-right) or west (top-left) tile edge.
+    case fence(FenceType, side: EdgeSide, damaged: Bool)
+    /// A placed object by `ObjectDef.id`.
+    case object(String)
+    /// Animals are drawn facing RIGHT; the renderer mirrors them for left.
+    case animal(species: String, pose: AnimalPose, frame: Int, baby: Bool)
+    /// People are drawn facing RIGHT; the renderer mirrors them for left.
+    case person(PersonKind, pose: PersonPose, frame: Int)
+    case litter(LitterKind)
+    case icon(UIIcon)
+
+    public static let walkFrames = 4
+    public static let swimFrames = 2
+
+    /// Number of animation frames for an animal pose.
+    public static func frameCount(_ pose: AnimalPose) -> Int {
+        switch pose {
+        case .walk: return walkFrames
+        case .swim: return swimFrames
+        default: return 1
+        }
+    }
+
+    public static func frameCount(_ pose: PersonPose) -> Int {
+        pose == .walk ? walkFrames : 1
+    }
+}

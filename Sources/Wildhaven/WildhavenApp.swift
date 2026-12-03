@@ -3,6 +3,7 @@ import SpriteKit
 import SwiftUI
 import WildAnimals
 import WildArt
+import WildAudio
 import WildCore
 import WildPeople
 import WildRender
@@ -23,7 +24,7 @@ final class GameHost {
     @ObservationIgnored private var autosaveTimer: Timer?
     private(set) var engine: GameEngine?
     private(set) var scene: GameScene?
-    private(set) var controller: ZooController?
+    private(set) var controller: SoundingCommands?
     let session = SessionState()
 
     func start(_ world: GameWorld) {
@@ -32,13 +33,14 @@ final class GameHost {
         for s in SimModule.systems() { engine.add(s) }
         for s in AnimalsModule.systems() { engine.add(s) }
         for s in PeopleModule.systems() { engine.add(s) }
-        let controller = ZooController(world: world)
+        let controller = SoundingCommands(ZooController(world: world))
         session.tool = .select
         session.selection = nil
         session.speed = .normal
         self.engine = engine
         self.controller = controller
         self.scene = GameScene(engine: engine, session: session, commands: controller)
+        AudioDirector.shared.attach(engine: engine)
         screen = .playing
         lastSaved = Date()
         GameHost.current = self
@@ -88,11 +90,34 @@ final class GameHost {
     func quitToMenu() {
         autosaveTimer?.invalidate()
         autosaveTimer = nil
+        AudioDirector.shared.detach()
         scene = nil
         engine = nil
         controller = nil
         screen = .menu
     }
+}
+
+/// Wraps the real command handler and plays a sound for each player action.
+final class SoundingCommands: ZooCommandHandler {
+    let inner: ZooController
+    init(_ inner: ZooController) { self.inner = inner }
+
+    @discardableResult func apply(_ cmd: ZooCommand) -> CommandResult {
+        let r = inner.apply(cmd)
+        let audio = AudioDirector.shared
+        guard r.success else { audio.play(.error); return r }
+        switch cmd {
+        case .buildFence, .setGate: audio.play(.fenceTick)
+        case .paintTerrain: audio.play(.pathTick)
+        case .bulldoze, .removeFences, .sellAnimal, .fireStaff: audio.play(.bulldoze)
+        case .placeObject, .hireStaff: audio.play(.place)
+        default: break   // adoption has its own cue; settings changes are silent
+        }
+        return r
+    }
+
+    func preview(_ cmd: ZooCommand) -> CommandResult { inner.preview(cmd) }
 }
 
 struct RootView: View {
@@ -125,6 +150,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         SpriteFactory.shared.preload()
+        let audio = AudioDirector.shared
+        UISound.click = { audio.play(.uiClick) }
+        UISound.settings = UISoundSettings(
+            isMuted: { audio.isMuted }, setMuted: { audio.isMuted = $0 },
+            music: { audio.musicVolume }, setMusic: { audio.musicVolume = $0 },
+            effects: { audio.effectsVolume }, setEffects: { audio.effectsVolume = $0 })
+        audio.start()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

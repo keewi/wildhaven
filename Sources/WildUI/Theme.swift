@@ -151,6 +151,7 @@ private struct HUDButtonBody: View {
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .opacity(enabled ? 1 : 0.45)
             .onHover { hovered = $0 }
+            .onChange(of: configuration.isPressed) { _, pressed in if !pressed { UISound.click?() } }
             .animation(.easeOut(duration: 0.12), value: hovered)
     }
 

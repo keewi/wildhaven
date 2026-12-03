@@ -399,6 +399,7 @@ struct PauseMenu: View {
                     env.actions.load(url)
                 }
             }
+            if let sound = UISound.settings { SoundControls(sound: sound) }
             menuButton("Quit to title", symbol: "house") { confirmQuit = true }
                 .confirmationDialog("Quit to the title screen?", isPresented: $confirmQuit) {
                     Button("Save and quit") { env.actions.save(); env.actions.quitToMenu() }
@@ -425,6 +426,43 @@ struct PauseMenu: View {
             .padding(.vertical, 3)
         }
         .buttonStyle(.hud(primary ? .primary : .chip))
+    }
+}
+
+/// Mute toggle and music / effects volume, shown in the pause menu.
+struct SoundControls: View {
+    let sound: UISoundSettings
+    @State private var muted = false
+    @State private var music = 0.0
+    @State private var effects = 0.0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Sound").hudText(10.5, weight: .bold).foregroundStyle(Theme.inkFaint)
+                Spacer()
+                Toggle("Mute", isOn: $muted)
+                    .toggleStyle(.switch).controlSize(.mini)
+                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    .onChange(of: muted) { _, v in sound.setMuted(v) }
+            }
+            slider("Music", symbol: "music.note", value: $music) { sound.setMusic($0) }
+            slider("Effects", symbol: "speaker.wave.2.fill", value: $effects) { sound.setEffects($0) }
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.well.opacity(0.5)))
+        .onAppear { muted = sound.isMuted(); music = sound.music(); effects = sound.effects() }
+    }
+
+    private func slider(_ title: String, symbol: String, value: Binding<Double>,
+                        set: @escaping (Double) -> Void) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).frame(width: 16).foregroundStyle(Theme.inkSoft)
+            Text(title).hudText(11.5, weight: .semibold).frame(width: 46, alignment: .leading)
+            Slider(value: value, in: 0...1).controlSize(.small)
+                .onChange(of: value.wrappedValue) { _, v in set(v) }
+                .disabled(muted)
+        }
     }
 }
 

@@ -40,7 +40,7 @@ enum ObjectArt {
         case "bench": return bench(rotation: 0)
         case "trashCan": return trashCan()
         case "entranceGate": return Buildings.entrance()
-        default: return boulder()
+        default: return PlazaArt.make(id, rotation: 0) ?? boulder()
         }
     }
 
@@ -1066,7 +1066,7 @@ enum ObjectArt {
     static func make(_ id: String, rotation: Int) -> SpriteImage {
         switch id {
         case "bench": return bench(rotation: rotation)
-        default: return make(id)
+        default: return PlazaArt.make(id, rotation: rotation) ?? make(id)
         }
     }
 

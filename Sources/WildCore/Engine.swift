@@ -36,6 +36,8 @@ public enum ZooCommand {
     case fireStaff(id: Int)
     case assignKeeper(staffId: Int, enclosureIds: [Int])
     case setAdmissionPrice(Double)
+    /// Set what a food, drink or gift stand charges.
+    case setObjectPrice(objectId: Int, price: Double)
     case renameEnclosure(id: Int, name: String)
 }
 

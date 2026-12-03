@@ -179,6 +179,7 @@ final class WildPeopleTests: XCTestCase {
     func testGuestBuysFoodPaysAndLittersOrBins() {
         let zoo = PeopleTestZoo()
         let w = zoo.world
+        w.removeObject(zoo.bench.id)   // no seat nearby: they eat standing by the stand
         let g = zoo.addGuest(at: TilePos(10, 18), cash: 30)
         g.hunger = 0.1
         let cashBefore = w.finance.cash

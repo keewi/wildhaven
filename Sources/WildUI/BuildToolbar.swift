@@ -163,12 +163,24 @@ struct PaletteItem: Identifiable {
     private static func objects(_ world: GameWorld, _ filter: (ObjectCategory) -> Bool) -> [PaletteItem] {
         ObjectCatalog.buildable.filter { filter($0.category) }.map { d in
             var detail: String? = nil
-            if d.salePrice > 0 { detail = "Sells at \(Fmt.money(d.salePrice))" }
+            if d.salePrice > 0 {
+                var what = "Sells at \(Fmt.money(d.salePrice))"
+                if d.energyBoost > 0 { what += " · perks guests up" }
+                else if d.fill < 0.6 { what += " · a treat" }
+                detail = what
+            }
+            if d.category == .bench {
+                detail = d.isTable ? "Guests love to eat here" : d.restRate > 1.2 ? "Shady: guests rest faster" : d.restRate < 1 ? "Basic seat" : "A seat for tired guests"
+            }
             if d.category == .feeder {
                 let eaters = SpeciesCatalog.all.filter { $0.feederId == d.id }.map { $0.name.lowercased() + "s" }
                 detail = "Food for " + ListFormatter.localizedString(byJoining: eaters)
             } else if d.category == .waterTrough {
                 detail = "Drinking water for any animal"
+            } else if d.category == .enrichment {
+                let fans = ToyFit.fans(d.id).map { $0.name.lowercased() + "s" }
+                detail = "Beats boredom"
+                    + (fans.isEmpty ? "" : " · " + ListFormatter.localizedString(byJoining: fans) + " love it")
             }
             if d.upkeepPerMonth > 0 {
                 let up = "\(Fmt.money(d.upkeepPerMonth))/mo upkeep"

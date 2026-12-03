@@ -1,6 +1,7 @@
 import SwiftUI
 import WildArt
 import WildCore
+import AppKit
 
 /// Right-side panel describing `session.selection`.
 struct InfoPanel: View {
@@ -148,6 +149,7 @@ private struct AnimalInfo: View {
             VStack(spacing: 3) {
                 FactRow(label: "Age", value: Fmt.age(days: a.ageDays))
                 FactRow(label: "Doing", value: a.state.displayName, valueColor: a.state == .escaped ? Theme.clay : Theme.ink)
+                FactRow(label: "Loves", value: ToyFit.favorites(a.speciesId).map(\.name).joined(separator: ", "))
                 if let p = a.pregnancyDays {
                     FactRow(label: "Expecting", value: "in \(Fmt.countdown(days: p))", valueColor: Theme.leafDark)
                 }
@@ -495,6 +497,47 @@ private struct TerrainMixBar: View {
 
 // MARK: - Object
 
+/// A stand's price with − / + buttons and how guests feel about it.
+private struct PriceRow: View {
+    let env: HUDEnv
+    let object: PlacedObject
+    let def: ObjectDef
+
+    var body: some View {
+        let price = object.price
+        let fair = def.fairPrice
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text("Price").hudText(11.5).foregroundStyle(Theme.inkSoft)
+                Spacer()
+                Button { set(price - step) } label: { Image(systemName: "minus") }
+                    .buttonStyle(.hud(.ghost)).disabled(price <= 0)
+                    .help("Lower the price by \(Fmt.money(step)) (hold ⇧ for $5)")
+                Text(Fmt.money(price)).hudText(13, weight: .semibold).monospacedDigit().frame(minWidth: 44)
+                Button { set(price + step) } label: { Image(systemName: "plus") }
+                    .buttonStyle(.hud(.ghost)).disabled(price >= 50)
+                    .help("Raise the price by \(Fmt.money(step)) (hold ⇧ for $5)")
+            }
+            Text(verdict(price, fair)).hudText(10.5).foregroundStyle(color(price, fair))
+        }
+    }
+
+    private var step: Double { NSEvent.modifierFlags.contains(.shift) ? 5 : 1 }
+    private func set(_ p: Double) { _ = env.send(.setObjectPrice(objectId: object.id, price: max(0, p))) }
+
+    private func verdict(_ p: Double, _ fair: Double) -> String {
+        if p == 0 { return "Free: guests love it, but you earn nothing" }
+        if p > fair * 2 { return "Way too expensive: most guests walk away (fair is \(Fmt.money(fair)))" }
+        if p > fair { return "Pricey: guests pay but grumble (fair is \(Fmt.money(fair)))" }
+        if p <= fair * 0.7 { return "A bargain: guests buy more often and leave happier" }
+        return "Fair price: guests are happy to pay up to \(Fmt.money(fair))"
+    }
+
+    private func color(_ p: Double, _ fair: Double) -> Color {
+        p > fair * 2 ? Theme.clay : p > fair ? Theme.sun : Theme.leafDark
+    }
+}
+
 private struct ObjectInfo: View {
     let env: HUDEnv
     let object: PlacedObject
@@ -505,7 +548,7 @@ private struct ObjectInfo: View {
         VStack(alignment: .leading, spacing: 9) {
             VStack(spacing: 3) {
                 if let d, d.salePrice > 0 {
-                    FactRow(label: "Price", value: Fmt.money(d.salePrice))
+                    PriceRow(env: env, object: o, def: d)
                     FactRow(label: "Sold this month", value: Fmt.int(o.salesThisMonth))
                     FactRow(label: "Revenue this month", value: Fmt.money(o.revenueThisMonth), valueColor: Theme.leafDark)
                 }

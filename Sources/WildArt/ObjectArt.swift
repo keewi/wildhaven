@@ -23,6 +23,12 @@ enum ObjectArt {
         case "rockCave": return rockCave()
         case "logToy": return logPile()
         case "ballToy": return ball()
+        case "scratchPost": return scratchPost()
+        case "leafFeeder": return leafFeeder()
+        case "mudWallow": return mudWallow()
+        case "iceBlock": return iceBlock()
+        case "sprinkler": return sprinkler()
+        case "sandPit": return sandPit()
         case "hayRack": return hayRack()
         case "meatTray": return meatTray()
         case "fishBucket": return fishBucket()
@@ -427,6 +433,390 @@ enum ObjectArt {
                 c.blob(center + P(2.5, 3), 3, 2.2, hex(0xFFFFFF, 0.65))
             }
             c.innerShadow(sphere, hex(0x2A1C14, 0.35), offset: P(1.4, 1.6), blur: 1.6)
+        }
+    }
+
+    // MARK: - Enrichment toys
+
+    /// Rounded, slightly ragged diamond lying flat on the ground (half-width `rx`, half-height `ry`):
+    /// a superellipse between an ellipse and the tile diamond, so pads sit naturally on a tile.
+    static func groundPad(_ center: CGPoint, _ rx: CGFloat, _ ry: CGFloat, seed: String, n: Int = 14, jitter: CGFloat = 0.08) -> CGPath {
+        var rng = RNG(seed)
+        var pts: [CGPoint] = []
+        for i in 0..<n {
+            let a = CGFloat(i) / CGFloat(n) * .pi * 2
+            let k = 1 + rng.range(-jitter, jitter)
+            let cx = cos(a), sy = sin(a)
+            let ex = (cx < 0 ? -1 : 1) * pow(abs(cx), 1.35)
+            let ey = (sy < 0 ? -1 : 1) * pow(abs(sy), 1.35)
+            pts.append(center + P(ex * rx * k, ey * ry * k))
+        }
+        return Shape.blob(pts, tension: 0.9)
+    }
+
+    /// Scratching post: sturdy wooden post wrapped in tan rope on a small plank base (big cats).
+    static func scratchPost() -> SpriteImage {
+        let base = IsoPrism(c: P(0, 0), ax: 6.5, ay: 6.5, h: 2.2)
+        return Bake.scenery(size: CGSize(width: 30, height: 44), origin: P(15, 9), soften: 0.4, shadow: { c in
+            prismShadow(c, base, opacity: 0.3)
+            Bake.castShadow(c, Shape.limb(P(0, 1), P(-13, -5.5), 5.4, 3.6), opacity: 0.26, blur: 1.4)
+        }) { c in
+            let wood = Pal(0xB08860, 0x7E5C40, 0x553C28)
+            let rope = Pal(0xF1DDB0, 0xD2B07A, 0x957446)
+            var rng = RNG("scratchPost")
+            // plank base
+            base.walls(c, wood)
+            let top = base.top()
+            c.shade(top, Pal(wood.light.lighter(0.15), wood.light, wood.mid), highlight: 0.35, shadow: 0.2)
+            c.clipped(top) {
+                for k in [-0.35, 0.3] as [CGFloat] {
+                    c.stroke(Shape.curve([base.p(-1, k, base.h), base.p(1, k, base.h)]), wood.dark.alpha(0.35), 0.3)
+                }
+            }
+            c.stroke(Shape.curve([base.p(-1, 1, base.h), base.p(1, 1, base.h), base.p(1, -1, base.h)]), wood.light.lighter(0.3).alpha(0.8), 0.45)
+            // contact shade where the post meets the plank
+            c.blurFill(Shape.ellipse(P(-0.8, base.h - 0.3), 3.8, 1.5), hex(0x2A1C12, 0.4), blur: 0.6)
+            // post
+            let w: CGFloat = 6.0, y0 = base.h - 0.4, y1: CGFloat = 33
+            let post = Shape.roundRect(CGRect(x: -w / 2, y: y0, width: w, height: y1 - y0), 0.8)
+            c.shade(post, Pal(wood.light.lighter(0.1), wood.mid, wood.dark), highlight: 0.35, shadow: 0.4, lightDir: P(1, 0.15))
+            c.clipped(post) {
+                for dx in [-1.4, 0.4, 1.8] as [CGFloat] {
+                    c.stroke(Shape.curve([P(dx, y0), P(dx + 0.2, (y0 + y1) / 2), P(dx - 0.1, y1)]), wood.dark.alpha(0.3), 0.25)
+                }
+                // claw scratches on the bare wood above the rope
+                for i in 0..<4 {
+                    let x = -1.6 + CGFloat(i) * 1.0
+                    c.stroke(Shape.curve([P(x, 31), P(x + 0.3, 28.4)]), wood.light.lighter(0.45).alpha(0.75), 0.3)
+                }
+            }
+            // end grain cap
+            let cap = Shape.ellipse(P(0, y1 - 0.2), w / 2, 1.3)
+            c.shade(cap, Pal(0xF1D7A8, 0xD8B07A, 0xA9824F), highlight: 0.4, shadow: 0.2)
+            c.stroke(Shape.ellipse(P(0, y1 - 0.2), w * 0.24, 0.6), hex(0x9C764A, 0.55), 0.22)
+            // rope wrap: a tan sleeve with coil grooves and lit ridges
+            let r0: CGFloat = 7.5, r1: CGFloat = 25.5, rw = w / 2 + 0.7
+            let sleeve = Shape.roundRect(CGRect(x: -rw, y: r0, width: rw * 2, height: r1 - r0), 1.2)
+            c.shade(sleeve, rope, highlight: 0.3, shadow: 0.45, lightDir: P(1, 0.1))
+            c.clipped(sleeve) {
+                var y = r0 + 0.2
+                while y < r1 + 1 {
+                    let tilt: CGFloat = 0.35
+                    // groove (dark) under each coil, ridge (light) on top
+                    c.stroke(Shape.curve([P(-rw, y - tilt), P(0, y - 0.55), P(rw, y + tilt)]), rope.dark.darker(0.15).alpha(0.65), 0.38)
+                    c.stroke(Shape.curve([P(-rw * 0.3, y + 0.55), P(rw * 0.55, y + 0.62 + tilt * 0.5)]), rope.light.lighter(0.4).alpha(0.75), 0.32)
+                    y += 1.25
+                }
+                c.blob(P(1.6, (r0 + r1) / 2), 1.6, 8, hex(0xFFF6E0, 0.25))
+            }
+            // soft rolls at the top and bottom of the wrap
+            c.blurFill(Shape.ellipse(P(0, r0 + 0.1), rw + 0.15, 0.7), rope.dark.alpha(0.55), blur: 0.35)
+            c.stroke(Shape.curve([P(-rw, r1 - 0.2), P(0, r1 - 0.6), P(rw, r1 + 0.1)]), rope.light.lighter(0.3), 0.6)
+            // frayed loose end dangling on the sunny side
+            let tail = [P(rw - 0.3, r0 + 3.0), P(rw + 1.0, r0 + 1.0), P(rw + 0.9, r0 - 1.8)]
+            c.stroke(Shape.curve(tail), rope.mid, 0.9)
+            c.stroke(Shape.curve(tail.map { $0 + P(0.25, 0.2) }), rope.light.alpha(0.7), 0.3)
+            for _ in 0..<4 {
+                let a = rng.range(-2.1, -1.1)
+                let e = tail[2]
+                c.stroke(Shape.curve([e, e + P(cos(a) * 1.4, sin(a) * 1.4)]), rope.mid.lighter(0.1), 0.22)
+            }
+        }
+    }
+
+    /// Leaf feeder: a tall pole with a hanging rope net of leafy browse near the top (giraffes).
+    static func leafFeeder() -> SpriteImage {
+        Bake.scenery(size: CGSize(width: 36, height: 66), origin: P(14, 8), soften: 0.45, shadow: { c in
+            groundShadow(c, P(-1, -0.4), 3.4, 1.6, opacity: 0.35)
+            Bake.castShadow(c, Shape.limb(P(0, 0), P(-12, -6.5), 2.2, 1.6), opacity: 0.22, blur: 0.9)
+            Bake.castShadow(c, Shape.ellipse(P(-10.5, -6.6), 4.6, 2.2), opacity: 0.2, blur: 1.3)
+        }) { c in
+            let wood = Pal(0xA8865F, 0x7A5A3D, 0x523A27)
+            let rope = Pal(0xE9D2A2, 0xC4A06A, 0x8A6B42)
+            var rng = RNG("leafFeeder")
+            // packed earth at the foot of the pole
+            c.blurFill(Shape.ellipse(P(0, 0.2), 4.2, 1.9), hex(0x8E7556, 0.45), blur: 0.7)
+            for _ in 0..<4 {
+                let p = P(rng.range(-3.5, 3.5), rng.range(-1.2, 1.2))
+                c.shade(Shape.ellipse(p, 0.8, 0.55), Pal(0xD9D3C8, 0xA8A094, 0x6E675D), highlight: 0.4, shadow: 0.3)
+            }
+            // pole + arm
+            let top: CGFloat = 55
+            let pole = Shape.limb(P(0, 0), P(0, top), 3.0, 2.4)
+            c.shade(pole, Pal(wood.light.lighter(0.1), wood.mid, wood.dark), highlight: 0.3, shadow: 0.35, lightDir: P(1, 0.1))
+            c.clipped(pole) {
+                c.stroke(Shape.curve([P(-0.5, 0), P(-0.3, top)]), wood.dark.alpha(0.35), 0.22)
+                c.stroke(Shape.curve([P(0.6, 0), P(0.6, top)]), wood.light.lighter(0.3).alpha(0.4), 0.25)
+            }
+            c.fill(Shape.ellipse(P(0, top + 0.6), 1.15, 0.5), hex(0xD8B07A))
+            let armA = P(-0.4, top - 2.5), armB = P(9.5, top - 0.5)
+            let arm = Shape.limb(armA, armB, 1.9, 1.6)
+            c.shade(arm, Pal(wood.light.lighter(0.1), wood.mid, wood.dark), highlight: 0.3, shadow: 0.35, lightDir: P(0.2, 1))
+            // brace
+            c.shade(Shape.limb(P(0, top - 7), P(4.2, top - 1.8), 1.1, 1.0), wood.darker(0.1), highlight: 0.2, shadow: 0.3)
+            // hanging rope
+            let hang = P(8.4, top - 1.2)
+            c.stroke(Shape.curve([hang, hang + P(0.1, -2.2), hang + P(0, -4.2)]), rope.dark, 0.5)
+            c.fill(Shape.ellipse(hang + P(0, 0.1), 0.9, 1.1), rope.mid)
+            // leafy browse bundle in a net
+            let bc = hang + P(-0.2, -11)
+            let puffs: [Puff] = [
+                Puff(c: bc + P(0, 4.8), r: 4.0), Puff(c: bc + P(-3.6, 2.0), r: 4.0), Puff(c: bc + P(3.6, 2.2), r: 4.1),
+                Puff(c: bc + P(-2.6, -2.4), r: 4.0), Puff(c: bc + P(2.8, -2.2), r: 4.0), Puff(c: bc + P(0.2, -5.2), r: 3.0),
+                Puff(c: bc + P(0, 0.4), r: 4.4),
+            ]
+            foliageMass(c, puffs, Pal(0xCDE3A4, 0x86AE62, 0x426B34), seed: "leafFeeder", dabs: 46)
+            let mass = Shape.union(puffs.map { Shape.circle($0.c, $0.r) })
+            c.clipped(mass) {
+                // net: diagonal rope mesh following the bundle's roundness
+                for i in -3...3 {
+                    let x = CGFloat(i) * 3.3
+                    c.stroke(Shape.curve([bc + P(x - 6, 9), bc + P(x - 1.5, 1), bc + P(x + 4, -8)]), rope.mid.alpha(0.5), 0.28)
+                    c.stroke(Shape.curve([bc + P(x + 6, 9), bc + P(x + 1.5, 1), bc + P(x - 4, -8)]), rope.mid.alpha(0.5), 0.28)
+                }
+                c.blob(bc + P(-3, -3), 5, 5, hex(0x1E3016, 0.25))
+            }
+            // gathered neck of the net at the top
+            c.shade(Shape.ellipse(bc + P(0, 8.0), 1.6, 1.0), rope, highlight: 0.3, shadow: 0.3)
+            // a few leaves poking through the mesh and twig ends
+            for i in 0..<14 {
+                let a = CGFloat(i) / 14 * .pi * 2 + rng.range(-0.2, 0.2)
+                let p = bc + P(cos(a) * rng.range(6.4, 7.6), sin(a) * rng.range(6.6, 7.8))
+                let sunny = sin(a) + cos(a) * 0.6 > 0
+                let leaf = Shape.ellipse(p, 1.7, 0.75, rotation: a + rng.range(-0.6, 0.6))
+                c.shade(leaf, sunny ? Pal(0xD4EAA8, 0x9CC26E, 0x5E8A44) : Pal(0x8DB466, 0x5E8A44, 0x3A5E2C), highlight: 0.4, shadow: 0.2)
+            }
+            c.stroke(Shape.curve([bc + P(-5.5, -4.5), bc + P(-7.4, -6.2)]), wood.mid, 0.35)
+            c.stroke(Shape.curve([bc + P(4.8, -5.0), bc + P(6.0, -7.4)]), wood.mid, 0.35)
+        }
+    }
+
+    /// Mud wallow: a shallow, glossy muddy pool flat on the ground with a lighter dry rim (elephants, hippos, rhinos).
+    static func mudWallow() -> SpriteImage {
+        Bake.scenery(size: CGSize(width: 62, height: 36), origin: P(31, 18), soften: 0.45, shadow: { c in
+            Bake.castShadow(c, groundPad(P(-1.2, -0.6), 27, 13.5, seed: "mud-rim"), opacity: 0.08, blur: 1.4)
+        }) { c in
+            let dry = Pal(0xCDB08A, 0xA88A64, 0x7C6246)
+            let wet = Pal(0x8A6646, 0x5E412A, 0x3A2718)
+            var rng = RNG("mudWallow")
+            // dry cracked rim
+            let rim = groundPad(.zero, 26.5, 13.2, seed: "mud-rim")
+            c.shade(rim, dry, highlight: 0.25, shadow: 0.15, lightDir: P(0.62, 0.78))
+            c.clipped(rim) {
+                for _ in 0..<26 {
+                    let p = P(rng.range(-25, 25), rng.range(-12.5, 12.5))
+                    c.blob(p, rng.range(1.2, 3.2), rng.range(0.6, 1.4), (rng.unit() < 0.5 ? dry.light.lighter(0.2) : dry.dark).alpha(0.35))
+                }
+                // hairline cracks in the drying mud
+                for _ in 0..<7 {
+                    let a = rng.range(0, .pi * 2)
+                    let p = P(cos(a) * 21, sin(a) * 10.6)
+                    c.stroke(Shape.curve([p, p + P(rng.range(-1.5, 1.5), rng.range(-1, 1)), p + P(rng.range(-2.5, 2.5), rng.range(-1.2, 1.2))]), dry.dark.alpha(0.45), 0.25)
+                }
+            }
+            // the wet pool sits a touch lower: inner shadow on the far (top-right) bank
+            let pool = groundPad(P(-0.8, -0.4), 19.5, 9.4, seed: "mud-pool", jitter: 0.1)
+            c.blurFill(Shape.transformed(pool, CGAffineTransform(translationX: 0, y: -0.2).scaledBy(x: 1.06, y: 1.08)), wet.mid.alpha(0.55), blur: 0.9)
+            c.fill(pool, wet.mid)
+            c.clipped(pool) {
+                c.linear([wet.dark, wet.mid, wet.light.alpha(0.9)], from: P(-14, -8), to: P(12, 8))
+                // glossy sky reflections
+                c.blob(P(6, 3.2), 8, 2.2, hex(0xF6E8D2, 0.42), rotation: -0.25)
+                c.blob(P(9, 4.2), 3, 0.7, hex(0xFFFFFF, 0.7), rotation: -0.3)
+                c.blob(P(-7, -2.6), 4, 0.9, hex(0xE8D4B6, 0.28), rotation: -0.2)
+                // slow ripple rings
+                c.stroke(Shape.ellipse(P(-6, 1.6), 3.2, 1.2), hex(0xD8B890, 0.22), 0.28)
+                c.stroke(Shape.ellipse(P(-6, 1.6), 5.4, 2.1), hex(0xD8B890, 0.1), 0.28)
+                // a couple of bubbles
+                c.fill(Shape.circle(P(2.5, -2.5), 0.55), hex(0xB89878, 0.8))
+                c.fill(Shape.circle(P(2.7, -2.3), 0.2), hex(0xFFFFFF, 0.8))
+            }
+            c.innerShadow(pool, hex(0x22160C, 0.55), offset: P(-1.4, -1.6), blur: 1.3)
+            // wet margin: darker damp mud just outside the pool
+            c.stroke(pool, wet.light.alpha(0.35), 1.2)
+            // splats thrown onto the dry rim
+            for (p, rx, ry) in [(P(18.5, 5.2), 2.0, 1.0), (P(20.8, 3.4), 0.8, 0.45), (P(-19.5, -5.6), 1.8, 0.9), (P(-15.5, 7.6), 1.3, 0.7)] as [(CGPoint, CGFloat, CGFloat)] {
+                c.shade(Shape.ellipse(p, rx, ry, rotation: -0.3), wet.lighter(0.1), highlight: 0.4, shadow: 0.2)
+            }
+            // hoofprints on the near rim (pairs of dark crescents)
+            func hoof(_ p: CGPoint) {
+                c.blob(p + P(-0.6, 0), 0.75, 0.55, wet.dark.alpha(0.7))
+                c.blob(p + P(0.6, 0.1), 0.75, 0.55, wet.dark.alpha(0.7))
+                c.blob(p + P(0, 0.6), 1.2, 0.35, dry.light.lighter(0.3).alpha(0.4))
+            }
+            hoof(P(10, -8.6)); hoof(P(13.8, -7.0)); hoof(P(17.2, -5.6))
+            hoof(P(-11.5, 8.8))
+        }
+    }
+
+    /// Ice treat block: a translucent cube with fish and berries frozen inside (bears, penguins, big cats).
+    static func iceBlock() -> SpriteImage {
+        let cube = IsoPrism(c: P(0, 0), ax: 4.8, ay: 4.8, h: 10)
+        return Bake.scenery(size: CGSize(width: 28, height: 26), origin: P(14, 8), soften: 0.35, shadow: { c in
+            prismShadow(c, cube, opacity: 0.18)
+        }) { c in
+            let ice = Pal(0xEAF7FD, 0xB6DCEC, 0x7DB0C8)
+            // melt puddle
+            let puddle = groundPad(P(0.5, -0.4), 11.5, 5.6, seed: "ice-puddle", jitter: 0.12)
+            c.fill(puddle, hex(0x9CC8DA, 0.38))
+            c.clipped(puddle) {
+                c.blob(P(6, 1.0), 4, 1.2, hex(0xFFFFFF, 0.55))
+                c.blob(P(-6, -1.8), 3, 0.9, hex(0x6C9AB0, 0.35))
+            }
+            c.stroke(puddle, hex(0x6C9AB0, 0.28), 0.35)
+            let left = cube.leftFace, right = cube.rightFace, top = cube.top()
+            let body = Shape.union([left, right, top])
+            // frozen treats seen through the ice (drawn first, then washed over by the faces)
+            c.clipped(body) {
+                func fish(_ p: CGPoint, _ len: CGFloat, _ rot: CGFloat) {
+                    let d = P(cos(rot), sin(rot)), n = P(-sin(rot), cos(rot))
+                    let tail = Shape.poly([p - d * (len * 0.42), p - d * (len * 0.72) + n * (len * 0.22), p - d * (len * 0.72) - n * (len * 0.22)])
+                    c.fill(tail, hex(0x8FA6B4))
+                    let b = Shape.ellipse(p, len * 0.48, len * 0.2, rotation: rot)
+                    c.shade(b, Pal(0xF4F8FA, 0xB9C8D2, 0x6D8494), highlight: 0.5, shadow: 0.3, lightDir: P(0.4, 1))
+                    c.fill(Shape.circle(p + d * (len * 0.32), 0.3), hex(0x1C2228, 0.8))
+                }
+                fish(cube.p(-0.15, 0.75, 5.8), 7.0, 0.45)
+                fish(cube.p(0.75, -0.05, 3.2), 5.6, -0.4)
+                for (p, col) in [(cube.p(-0.55, 0.2, 2.4), hex(0xC8344A)), (cube.p(0.6, 0.6, 7.6), hex(0x5B3A8C)), (cube.p(-0.1, 0.95, 1.6), hex(0xD8455A)), (cube.p(0.95, 0.3, 6.0), hex(0xC8344A))] {
+                    c.shade(Shape.circle(p, 0.95), Pal.from(col), highlight: 0.5, shadow: 0.3)
+                }
+            }
+            // translucent faces
+            c.fill(left, ice.mid.darker(0.1).alpha(0.5))
+            c.fill(right, ice.mid.alpha(0.4))
+            c.clipped(left) { c.linear([ice.dark.alpha(0.55), ice.mid.alpha(0.1)], from: cube.p(-1, 1), to: cube.p(1, 1, cube.h)) }
+            c.clipped(right) { c.linear([ice.mid.alpha(0.25), ice.light.alpha(0.55)], from: cube.p(1, 1), to: cube.p(1, -1, cube.h)) }
+            c.fill(top, ice.light.alpha(0.88))
+            c.clipped(top) {
+                c.linear([ice.mid.alpha(0.35), ice.light.alpha(0), hex(0xFFFFFF, 0.6)], from: cube.p(-1, 1, cube.h), to: cube.p(1, -1, cube.h))
+            }
+            // frost cloud inside + soft bottom where the ice meets the puddle
+            c.clipped(body) {
+                c.blob(cube.p(0, 0, 5), 6, 6, hex(0xFFFFFF, 0.22))
+                c.blob(cube.p(0.5, 0.5, 0.4), 9, 1.4, hex(0x9CC8DA, 0.4))
+            }
+            // edges: bright top rims, a lit vertical corner, specular glint
+            c.stroke(Shape.curve([cube.p(-1, 1, cube.h), cube.p(1, 1, cube.h), cube.p(1, -1, cube.h)]), hex(0xFFFFFF, 0.9), 0.5)
+            c.stroke(Shape.curve([cube.p(-1, -1, cube.h), cube.p(1, -1, cube.h)]), hex(0xFFFFFF, 0.55), 0.35)
+            c.stroke(Shape.curve([cube.p(1, 1, 0.6), cube.p(1, 1, cube.h)]), hex(0xFFFFFF, 0.6), 0.4)
+            c.clipped(right) { c.blob(cube.p(1, -0.35, cube.h * 0.68), 1.4, 3.2, hex(0xFFFFFF, 0.75), rotation: 0.4) }
+            c.blob(cube.p(0.55, -0.45, cube.h), 1.6, 0.7, hex(0xFFFFFF, 0.95))
+            // a melt drip
+            c.clipped(left) { c.blob(cube.p(0.2, 1, 3), 0.6, 2.4, hex(0xFFFFFF, 0.4)) }
+        }
+    }
+
+    /// Mist sprinkler: a short pipe on the ground spraying a soft fan of fine droplets over a wet patch.
+    static func sprinkler() -> SpriteImage {
+        Bake.scenery(size: CGSize(width: 46, height: 40), origin: P(23, 15), soften: 0.3, shadow: { c in
+            groundShadow(c, P(-1.6, -0.6), 2.8, 1.3, opacity: 0.35)
+        }) { c in
+            var rng = RNG("sprinkler")
+            let metal = Pal(0xE4EAEE, 0xA7B3BB, 0x5E6B74)
+            // dark wet patch soaking the ground under the fan, with a damp sheen
+            let patch = groundPad(P(0, -3.2), 18, 9.2, seed: "sprinkler-wet", jitter: 0.14)
+            c.blurFill(patch, hex(0x34442A, 0.34), blur: 1.8)
+            c.blurFill(groundPad(P(0.5, -3.6), 11, 5.4, seed: "sprinkler-wet2"), hex(0x2A3822, 0.24), blur: 1.3)
+            c.blob(P(5, -1.5), 6, 1.6, hex(0xDDEEF4, 0.3), rotation: -0.3)
+            for _ in 0..<8 {
+                let a = rng.range(-0.3, .pi + 0.3), r = rng.range(5, 14)
+                c.blob(P(cos(a) * r, -sin(a) * r * 0.5 - 2), rng.range(0.8, 1.6), rng.range(0.3, 0.6), hex(0xE8F4F8, 0.5))
+            }
+            let nozzle = P(0, 7.6)
+            let X = IsoPrism.X, Y = IsoPrism.Y
+            // a fan of droplet streams thrown toward the viewer; streams heading away are drawn behind the pipe
+            struct Stream { var dir: CGPoint; var reach: CGFloat; var lift: CGFloat }
+            var streams: [Stream] = []
+            let n = 17
+            for s in 0..<n {
+                let a = -0.45 + CGFloat(s) / CGFloat(n - 1) * (.pi / 2 + 0.9) + rng.range(-0.05, 0.05)
+                streams.append(Stream(dir: X * cos(a) + Y * sin(a), reach: rng.range(13, 18), lift: rng.range(10, 13)))
+            }
+            func pos(_ st: Stream, _ t: CGFloat) -> CGPoint {
+                nozzle + st.dir * (st.reach * t) + P(0, st.lift * 4 * t * (1 - t) - 7.6 * t * t)
+            }
+            func spray(front: Bool) {
+                for st in streams where (st.dir.y < -0.2) == front {
+                    // fine mist haze along the arc
+                    for t in [0.3, 0.55, 0.8] as [CGFloat] {
+                        c.blob(pos(st, t), 2.8, 1.8, hex(0xEEF8FF, 0.22))
+                    }
+                    for _ in 0..<20 {
+                        let t = pow(rng.unit(), 0.8) * 0.97 + 0.03
+                        let jit = P(rng.range(-0.6, 0.6), rng.range(-0.6, 0.6)) * (0.4 + t)
+                        let p = pos(st, t) + jit
+                        let alpha = (front ? 0.9 : 0.6) * (1 - t * 0.35) * rng.range(0.6, 1)
+                        c.fill(Shape.circle(p, rng.range(0.2, 0.5)), hex(0xF6FCFF, alpha))
+                    }
+                }
+            }
+            spray(front: false)
+            // pipe + nozzle head
+            c.blurFill(Shape.ellipse(P(0, 0.2), 2.4, 1.0), hex(0x1E2418, 0.4), blur: 0.4)
+            c.shade(Shape.ellipse(P(0, 0.4), 2.2, 1.0), metal.darker(0.15), highlight: 0.3, shadow: 0.2)
+            let pipe = Shape.roundRect(CGRect(x: -0.9, y: 0.4, width: 1.8, height: 6.0), 0.5)
+            c.shade(pipe, metal, highlight: 0.45, shadow: 0.35, lightDir: P(1, 0.1))
+            let head = Shape.roundRect(CGRect(x: -1.6, y: 5.8, width: 3.2, height: 2.0), 0.7)
+            c.shade(head, Pal(0xF2D27A, 0xC9A045, 0x8A6A26), highlight: 0.5, shadow: 0.35, lightDir: P(1, 0.3))
+            c.fill(Shape.ellipse(P(0, 7.8), 1.6, 0.55), hex(0xE2C068))
+            c.fill(Shape.circle(P(0, 8.0), 0.45), hex(0x5C4A20))
+            c.blob(P(0.6, 6.7), 0.6, 0.6, hex(0xFFFFFF, 0.7))
+            spray(front: true)
+            // bright jet leaving the nozzle and a faint glint of rainbow in the mist
+            c.blob(nozzle + P(0, 1.6), 3.2, 2.4, hex(0xFFFFFF, 0.45))
+            c.stroke(Shape.curve([P(5, 11), P(9, 12.5), P(13, 10.5)]), hex(0xF5B8C8, 0.18), 0.9)
+            c.stroke(Shape.curve([P(5.3, 10.3), P(9.2, 11.8), P(13.1, 9.8)]), hex(0xB8E0B0, 0.18), 0.9)
+        }
+    }
+
+    /// Dust bath: a shallow, gently mounded patch of pale raked sand with pebbles at the edge.
+    static func sandPit() -> SpriteImage {
+        Bake.scenery(size: CGSize(width: 62, height: 36), origin: P(31, 18), soften: 0.4, shadow: { c in
+            Bake.castShadow(c, groundPad(P(-2, -1.0), 26, 12.6, seed: "sand"), opacity: 0.12, blur: 1.5)
+        }) { c in
+            let sand = Pal(0xFBF0D4, 0xE8D3A6, 0xC2A574)
+            var rng = RNG("sandPit")
+            let pad = groundPad(P(0, 0.6), 26, 12.8, seed: "sand")
+            c.shade(pad, sand, highlight: 0.4, shadow: 0.35, lightDir: P(0.62, 0.78))
+            c.clipped(pad) {
+                // gentle mound: lit crown, shaded near edge
+                c.blob(P(3, 3.5), 17, 7, hex(0xFFFBEE, 0.5))
+                c.blob(P(-8, -5), 16, 5, sand.dark.alpha(0.28))
+                // raked furrows running along the tile axis, bowed over the mound
+                for i in -5...5 {
+                    let o = CGFloat(i) * 2.3
+                    let a = P(-22, -2.2) + P(0, o) + P(o * 0.5, 0), b = P(22, 2.2) + P(0, o) - P(o * 0.5, 0)
+                    let mid = (a + b) * 0.5 + P(0, 1.3 - abs(o) * 0.08)
+                    c.stroke(Shape.curve([a, mid, b]), sand.dark.alpha(0.42), 0.45)
+                    c.stroke(Shape.curve([a + P(0, 0.55), mid + P(0, 0.55), b + P(0, 0.55)]), hex(0xFFFFFF, 0.42), 0.35)
+                }
+                // a rolled hollow where an animal has bathed, scuffing the rake lines
+                let hollow = Shape.ellipse(P(-5, 1.2), 6.2, 2.8, rotation: -0.15)
+                c.fill(hollow, sand.mid)
+                c.clipped(hollow) {
+                    c.linear([sand.dark.alpha(0.55), sand.mid.alpha(0), sand.light.alpha(0.6)], from: P(-9, 4), to: P(-1, -1.5))
+                }
+                c.stroke(Shape.curve([P(-11, 0.8), P(-6.5, 4.4), P(0.8, 2.4)]), hex(0xFFFFFF, 0.5), 0.6)
+                // scattered sand grains
+                for _ in 0..<40 {
+                    let p = P(rng.range(-24, 24), rng.range(-12, 12))
+                    c.fill(Shape.circle(p, rng.range(0.15, 0.3)), (rng.unit() < 0.5 ? sand.dark : hex(0xFFFFFF)).alpha(0.5))
+                }
+            }
+            // soft scuffed edge spilling a little onto the grass
+            c.blurStroke(pad, sand.mid.alpha(0.35), width: 1.2, blur: 0.8)
+            // pebbles along the rim
+            let stone = Pal(0xDCD6CC, 0xA8A094, 0x6E675D)
+            for i in 0..<9 {
+                let a = CGFloat(i) / 9 * .pi * 2 + rng.range(-0.25, 0.25)
+                let cx = cos(a), sy = sin(a)
+                let ex = (cx < 0 ? -1 : 1) * pow(abs(cx), 1.35), ey = (sy < 0 ? -1 : 1) * pow(abs(sy), 1.35)
+                let p = P(ex * 25.5, ey * 12.4 + 0.6)
+                let r = rng.range(0.9, 1.6)
+                c.blurFill(Shape.ellipse(p + P(-0.5, -0.4), r, r * 0.55), hex(0x2A2016, 0.3), blur: 0.4)
+                c.shade(Shape.ellipse(p, r, r * 0.7), i % 3 == 0 ? stone.weathered(0.3) : stone, highlight: 0.5, shadow: 0.4)
+            }
         }
     }
 

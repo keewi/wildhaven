@@ -44,6 +44,8 @@ final class GuestBrain {
     var lastScare: Double = -1000
     var lastReplan: Double = -1000
     var boughtGift = false
+    /// Carrying food or a drink to a seat to enjoy it there.
+    var mealToSeat = false
     var trashSince: Double = 0
     var goneTime: Double = 0
 
@@ -66,7 +68,6 @@ public final class GuestSystem: GameSystem {
     static let trashCanRange = 6               // path steps
     static let unreachableRetry = 20.0         // seconds before retrying an unreachable destination
     static let scareRadius = 5.0
-    static let fairPrice: [ObjectCategory: Double] = [.foodStand: 5, .drinkStand: 4, .giftShop: 12]
     static let fairAdmission = 25.0
     // Need decay per game day.
     static let hungerDecay = 0.10, thirstDecay = 0.13, bladderDecay = 0.11, energyDecay = 0.07
@@ -279,9 +280,18 @@ public final class GuestSystem: GameSystem {
                 chooseGoal(g, b, world)
             }
         case .resting:
-            g.energy = min(1, g.energy + 0.1 * ctx.dt)
-            if g.stateTime >= b.activityDuration || g.energy >= 1 {
+            let seat = b.serviceObject.flatMap { world.objects[$0]?.def }
+            g.energy = min(1, g.energy + 0.1 * (seat?.restRate ?? 1) * ctx.dt)
+            let eatingHere = b.mealToSeat
+            if g.stateTime >= b.activityDuration || (!eatingHere && g.energy >= 1) {
                 g.happiness = min(1, g.happiness + 0.03)
+                if eatingHere {
+                    b.mealToSeat = false
+                    g.happiness = min(1, g.happiness + (seat?.isTable == true ? 0.06 : 0.03))
+                    think(g, seat?.isTable == true ? "What a lovely spot for a meal" : "It's nice to sit down and eat")
+                    g.carryingTrash = true
+                    b.trashSince = now
+                }
                 chooseGoal(g, b, world)
             }
         case .usingRestroom:
@@ -335,7 +345,13 @@ public final class GuestSystem: GameSystem {
 
     // MARK: Goals
 
+    static func money(_ v: Double) -> String {
+        v == v.rounded() ? "$\(Int(v))" : String(format: "$%.2f", v)
+    }
+
     private func chooseGoal(_ g: Guest, _ b: GuestBrain, _ world: GameWorld) {
+        // Plans changed before reaching a seat: they finished the snack on the way.
+        if b.mealToSeat { b.mealToSeat = false; g.carryingTrash = true; b.trashSince = now }
         b.field = nil
         b.fieldGen = -1
         b.lastReplan = now
@@ -367,14 +383,14 @@ public final class GuestSystem: GameSystem {
             setPlan(g, b, .see(enclosureId: e), world)
             return
         }
-        // Treats and souvenirs.
-        if g.hunger < 0.6, rand() < 0.3, canVisit(.foodStand, g, b) {
+        // Treats and souvenirs: guests buy on a whim more often when prices are kind.
+        if g.hunger < 0.6, rand() < 0.3 * priceAppeal(.foodStand), canVisit(.foodStand, g, b) {
             setPlan(g, b, .visit(.foodStand), world); return
         }
-        if g.thirst < 0.6, rand() < 0.3, canVisit(.drinkStand, g, b) {
+        if g.thirst < 0.6, rand() < 0.3 * priceAppeal(.drinkStand), canVisit(.drinkStand, g, b) {
             setPlan(g, b, .visit(.drinkStand), world); return
         }
-        if !b.boughtGift, g.happiness > 0.6, g.cash > 20, rand() < 0.2, canVisit(.giftShop, g, b) {
+        if !b.boughtGift, g.happiness > 0.6, g.cash > 20, rand() < 0.2 * priceAppeal(.giftShop), canVisit(.giftShop, g, b) {
             setPlan(g, b, .visit(.giftShop), world); return
         }
         // Revisit a favourite, or stroll.
@@ -440,8 +456,18 @@ public final class GuestSystem: GameSystem {
 
     private func canAfford(_ cat: ObjectCategory, _ g: Guest) -> Bool {
         guard let objs = objectsByCategory[cat], !objs.isEmpty else { return true }
-        let cheapest = objs.map { $0.def?.salePrice ?? 0 }.min() ?? 0
+        let cheapest = objs.map(\.price).min() ?? 0
         return cheapest <= g.cash
+    }
+
+    /// 1 at fair prices; up to 1.4 when the best deal is cheap, down to 0.15 when everything is overpriced.
+    private func priceAppeal(_ cat: ObjectCategory) -> Double {
+        guard let objs = objectsByCategory[cat], !objs.isEmpty else { return 1 }
+        let best = objs.map { o -> Double in
+            guard let fair = o.def?.fairPrice, fair > 0 else { return 1 }
+            return o.price / fair
+        }.min() ?? 1
+        return max(0.15, min(1.4, 1.8 - 0.8 * best))
     }
 
     private func canVisit(_ cat: ObjectCategory, _ g: Guest, _ b: GuestBrain) -> Bool {
@@ -628,9 +654,19 @@ public final class GuestSystem: GameSystem {
             b.serviceCategory = cat
             switch cat {
             case .foodStand, .drinkStand, .giftShop:
-                let price = obj.def?.salePrice ?? 0
+                let price = obj.price
+                let fair = obj.def?.fairPrice ?? price
                 guard g.cash >= price else {
                     think(g, "I can't afford that")
+                    markUnreachable("cat:\(cat.rawValue)", b)
+                    chooseGoal(g, b, world)
+                    return
+                }
+                // Far too expensive: they walk away (unless they're desperate).
+                let desperate = (cat == .foodStand && g.hunger < 0.15) || (cat == .drinkStand && g.thirst < 0.15)
+                if fair > 0, price > fair * 2, !desperate {
+                    g.happiness -= 0.04
+                    think(g, "\(Self.money(price)) for that? No thanks!")
                     markUnreachable("cat:\(cat.rawValue)", b)
                     chooseGoal(g, b, world)
                     return
@@ -640,17 +676,20 @@ public final class GuestSystem: GameSystem {
                     world.finance.record(.concessions, price)
                     obj.salesThisMonth += 1
                     obj.revenueThisMonth += price
-                    if let fair = Self.fairPrice[cat], price > fair {
-                        g.happiness -= min(0.25, 0.15 * (price / fair - 1))
-                        think(g, "That was expensive")
-                    }
+                }
+                if fair > 0, price > fair {
+                    g.happiness -= min(0.25, 0.15 * (price / fair - 1))
+                    think(g, "That was expensive")
+                } else if fair > 0, price <= fair * 0.7 {
+                    g.happiness += price == 0 ? 0.04 : 0.02
+                    think(g, price == 0 ? "Free treats? Wonderful!" : "What a bargain!")
                 }
                 setState(g, .buying)
             case .restroom:
                 b.activityDuration = rand(2.5, 4)
                 setState(g, .usingRestroom)
             case .bench:
-                b.activityDuration = rand(5, 8)
+                b.activityDuration = b.mealToSeat ? rand(5, 8) : rand(5, 8) / (obj.def?.restRate ?? 1)
                 // Sit on the seat, facing the way the bench faces (rotations 0 and 3 face screen-left).
                 g.pos = obj.origin.center
                 g.facing = (obj.rotation == 0 || obj.rotation == 3) ? .left : .right
@@ -720,25 +759,41 @@ public final class GuestSystem: GameSystem {
 
     private func finishBuying(_ g: Guest, _ b: GuestBrain, _ world: GameWorld) {
         switch b.serviceCategory {
-        case .foodStand:
-            g.hunger = 1
-            g.happiness += 0.04
-            b.activityDuration = rand(4, 6)
-            setState(g, .eating)
-        case .drinkStand:
-            g.thirst = 1
-            g.bladder = max(0, g.bladder - 0.15)
-            g.happiness += 0.03
-            b.activityDuration = rand(2.5, 4)
-            setState(g, .eating)
+        case .foodStand, .drinkStand:
+            let d = b.serviceObject.flatMap { world.objects[$0]?.def }
+            let food = b.serviceCategory == .foodStand
+            if food { g.hunger = min(1, g.hunger + (d?.fill ?? 1)) } else {
+                g.thirst = min(1, g.thirst + (d?.fill ?? 1))
+                g.bladder = max(0, g.bladder - 0.15)
+            }
+            g.energy = min(1, g.energy + (d?.energyBoost ?? 0))
+            g.happiness += d?.joy ?? 0.03
+            if let d, d.energyBoost > 0 { think(g, "That coffee hit the spot") }
+            if d?.id == "iceCreamCart" { think(g, "Mmm, ice cream!") }
+            // Take it to a seat nearby if there is one; otherwise eat standing up.
+            if hasSeatNear(g, world), canVisit(.bench, g, b) {
+                b.mealToSeat = true
+                setPlan(g, b, .visit(.bench), world)
+            } else {
+                if food, objectsByCategory[.bench]?.isEmpty != false, rand() < 0.25 { think(g, "I wish there was somewhere to sit and eat") }
+                b.activityDuration = food ? rand(4, 6) : rand(2.5, 4)
+                setState(g, .eating)
+            }
         case .giftShop:
             b.boughtGift = true
-            g.happiness += 0.06
-            think(g, "I got a lovely souvenir")
+            let d = b.serviceObject.flatMap { world.objects[$0]?.def }
+            g.happiness += d?.joy ?? 0.06
+            think(g, d?.id == "balloonCart" ? "I got a balloon!" : "I got a lovely souvenir")
             chooseGoal(g, b, world)
         default:
             chooseGoal(g, b, world)
         }
+    }
+
+    /// A seat within a short walk of where the guest is standing.
+    private func hasSeatNear(_ g: Guest, _ world: GameWorld) -> Bool {
+        let here = g.pos.tile
+        return (objectsByCategory[.bench] ?? []).contains { $0.origin.manhattan(to: here) <= 7 }
     }
 
     private func finishRestroom(_ g: Guest, _ b: GuestBrain, _ world: GameWorld) {

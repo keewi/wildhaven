@@ -43,6 +43,11 @@ enum AnimalText {
     }
 
     /// "an acacia tree", "a boulder", "some tall grass".
+    /// The toy this species likes best (any toy works; this is the one to suggest).
+    static func favoriteToy(_ sp: SpeciesDef) -> ObjectDef {
+        ToyFit.favorites(sp.id).first ?? ToyFit.toys[0]
+    }
+
     static func withArticle(_ objectName: String) -> String {
         let n = objectName.lowercased()
         if n.hasSuffix("grass") { return "some \(n)" }

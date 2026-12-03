@@ -28,6 +28,10 @@ public final class PlacedObject: Codable, Identifiable {
     /// Purchases made this month (for the info panel).
     public var salesThisMonth: Int = 0
     public var revenueThisMonth: Double = 0
+    /// The player's price for a stand; nil = the catalog price. Optional so older saves still load.
+    public var customPrice: Double?
+    /// What guests pay here now.
+    public var price: Double { customPrice ?? def?.salePrice ?? 0 }
     /// Quarter turns (0...3) for rotatable objects; optional so older saves still load.
     private var turns: Int?
 

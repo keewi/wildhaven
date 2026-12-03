@@ -21,6 +21,8 @@ final class EnclosureInfo {
     /// Water tiles inside the enclosure (swimmers swim here).
     let waterTiles: [TilePos]
     let toyTiles: [TilePos]
+    /// Toy tile → toy def id.
+    var toyAt: [TilePos: String] = [:]
     let shelterTiles: [TilePos]
     let objectDefIds: Set<String>
     let terrainShares: [Terrain: Double]
@@ -49,6 +51,11 @@ final class EnclosureInfo {
     }
 
     func eatTiles(_ sp: SpeciesDef) -> [TilePos] { feedTiles[sp.feederId] ?? [] }
+    /// How much the species enjoys the best toy here (nil with no toys).
+    func bestToy(for sp: SpeciesDef) -> ToyFit.Level? {
+        toyAt.values.map { ToyFit.level($0, sp.id) }.max()
+    }
+
     func hasFeeder(_ sp: SpeciesDef) -> Bool { !(feeders[sp.feederId] ?? []).isEmpty }
 
     /// 0 = spotless, 1 = filthy, based on dung per tile.
@@ -99,6 +106,7 @@ final class EnclosureInfo {
                              drinkTiles: drink, waterTiles: water, toyTiles: toys, shelterTiles: shelters,
                              objectDefIds: defs, terrainShares: shares)
         info.boxedIn = boxed
+        for t in toys { if let id = world.object(at: t)?.defId { info.toyAt[t] = id } }
         info.weakestFence = world.weakestFence(of: enc)?.strength ?? Int.max
         return info
     }
@@ -172,6 +180,13 @@ enum Suitability {
         let likedBonus = min(0.2, 0.07 * Double(liked))
         if liked == 0, let first = sp.likedObjects.first, let def = ObjectCatalog.def(first) {
             issues.append("\(plural) would love \(AnimalText.withArticle(def.name))")
+        }
+
+        let fav = AnimalText.withArticle(AnimalText.favoriteToy(sp).name)
+        if info.toyTiles.isEmpty {
+            issues.append("\(plural) have nothing to play with: add \(fav) from Care")
+        } else if info.bestToy(for: sp) == .meh {
+            issues.append("\(plural) don't care for these toys: they'd love \(fav)")
         }
 
         for id in info.boxedIn where id == sp.feederId || id == "waterTrough" {

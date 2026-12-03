@@ -35,6 +35,7 @@ extension ZooController {
         case .fireStaff(let id): return fire(id, commit)
         case .assignKeeper(let staffId, let ids): return assignKeeper(staffId, ids, commit)
         case .setAdmissionPrice(let p): return setAdmission(p, commit)
+        case .setObjectPrice(let id, let p): return setObjectPrice(id, p, commit)
         case .renameEnclosure(let id, let name): return rename(id, name, commit)
         }
     }
@@ -329,6 +330,14 @@ extension ZooController {
         let price = (min(100, max(0, p)) * 100).rounded() / 100
         if commit { world.finance.admissionPrice = price }
         return CommandResult(success: true, message: "Admission \(money(price))")
+    }
+
+    private func setObjectPrice(_ id: Int, _ p: Double, _ commit: Bool) -> CommandResult {
+        guard let o = world.objects[id], let d = o.def, d.salePrice > 0 else { return .fail("That doesn't sell anything") }
+        guard p.isFinite else { return .fail("Invalid price") }
+        let price = min(50, max(0, p)).rounded()
+        if commit { o.customPrice = price == d.salePrice ? nil : price }
+        return CommandResult(success: true, message: "\(d.name) \(money(price))")
     }
 
     private func rename(_ id: Int, _ name: String, _ commit: Bool) -> CommandResult {

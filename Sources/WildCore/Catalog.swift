@@ -121,9 +121,23 @@ public struct ObjectDef: Codable, Sendable, Hashable, Identifiable {
     public var height: Int = 1
     /// How much this object adds to guests' enjoyment of the area around it (0...1).
     public var appeal: Double
+    /// Stands: how much one purchase fills hunger or thirst (0...1), and the extra happiness it brings.
+    public var fill: Double = 1
+    public var joy: Double = 0
+    /// Drinks that perk guests up (coffee) add this much energy.
+    public var energyBoost: Double = 0
+    /// Seats: how fast guests rest here (1 = a plain bench) and whether they like eating at it.
+    public var restRate: Double = 1
+    public var isTable: Bool = false
 
     public init(id: String, name: String, category: ObjectCategory, cost: Double, upkeepPerMonth: Double = 0,
-                salePrice: Double = 0, appeal: Double = 0.1) {
+                salePrice: Double = 0, appeal: Double = 0.1, fill: Double = 1, joy: Double = 0,
+                energyBoost: Double = 0, restRate: Double = 1, isTable: Bool = false) {
+        self.fill = fill
+        self.joy = joy
+        self.energyBoost = energyBoost
+        self.restRate = restRate
+        self.isTable = isTable
         self.id = id
         self.name = name
         self.category = category
@@ -155,12 +169,27 @@ public enum ObjectCatalog {
         ObjectDef(id: "fishBucket", name: "Fish bucket", category: .feeder, cost: 150, upkeepPerMonth: 10, appeal: 0.02),
         ObjectDef(id: "waterTrough", name: "Water trough", category: .waterTrough, cost: 180, upkeepPerMonth: 10, appeal: 0.02),
         ObjectDef(id: "ballToy", name: "Big ball", category: .enrichment, cost: 300, appeal: 0.08),
+        ObjectDef(id: "scratchPost", name: "Scratching post", category: .enrichment, cost: 280, appeal: 0.05),
+        ObjectDef(id: "leafFeeder", name: "Leaf feeder", category: .enrichment, cost: 350, upkeepPerMonth: 10, appeal: 0.08),
+        ObjectDef(id: "mudWallow", name: "Mud wallow", category: .enrichment, cost: 400, appeal: 0.06),
+        ObjectDef(id: "iceBlock", name: "Ice treat block", category: .enrichment, cost: 220, upkeepPerMonth: 20, appeal: 0.08),
+        ObjectDef(id: "sprinkler", name: "Mist sprinkler", category: .enrichment, cost: 450, upkeepPerMonth: 15, appeal: 0.1),
+        ObjectDef(id: "sandPit", name: "Dust bath", category: .enrichment, cost: 260, appeal: 0.04),
         // Guest buildings
-        ObjectDef(id: "snackStand", name: "Snack stand", category: .foodStand, cost: 1200, upkeepPerMonth: 300, salePrice: 4, appeal: 0.1),
-        ObjectDef(id: "drinkStand", name: "Drink stand", category: .drinkStand, cost: 1000, upkeepPerMonth: 250, salePrice: 3, appeal: 0.1),
-        ObjectDef(id: "giftShop", name: "Gift shop", category: .giftShop, cost: 2500, upkeepPerMonth: 500, salePrice: 9, appeal: 0.15),
+        ObjectDef(id: "snackStand", name: "Snack stand", category: .foodStand, cost: 1200, upkeepPerMonth: 300, salePrice: 4, appeal: 0.1, joy: 0.04),
+        ObjectDef(id: "pizzaStand", name: "Pizza stand", category: .foodStand, cost: 1800, upkeepPerMonth: 380, salePrice: 6, appeal: 0.12, joy: 0.07),
+        ObjectDef(id: "iceCreamCart", name: "Ice cream cart", category: .foodStand, cost: 900, upkeepPerMonth: 160, salePrice: 3, appeal: 0.14, fill: 0.4, joy: 0.09),
+        ObjectDef(id: "drinkStand", name: "Drink stand", category: .drinkStand, cost: 1000, upkeepPerMonth: 250, salePrice: 3, appeal: 0.1, joy: 0.03),
+        ObjectDef(id: "lemonadeCart", name: "Lemonade cart", category: .drinkStand, cost: 700, upkeepPerMonth: 120, salePrice: 2, appeal: 0.1, fill: 0.7, joy: 0.03),
+        ObjectDef(id: "coffeeKiosk", name: "Coffee kiosk", category: .drinkStand, cost: 1100, upkeepPerMonth: 220, salePrice: 4, appeal: 0.1, fill: 0.8, joy: 0.03, energyBoost: 0.35),
+        ObjectDef(id: "giftShop", name: "Gift shop", category: .giftShop, cost: 2500, upkeepPerMonth: 500, salePrice: 9, appeal: 0.15, joy: 0.06),
+        ObjectDef(id: "balloonCart", name: "Balloon cart", category: .giftShop, cost: 800, upkeepPerMonth: 100, salePrice: 3, appeal: 0.16, joy: 0.05),
         ObjectDef(id: "restroom", name: "Restroom", category: .restroom, cost: 1500, upkeepPerMonth: 200, appeal: 0),
         ObjectDef(id: "bench", name: "Bench", category: .bench, cost: 100, upkeepPerMonth: 5, appeal: 0.05),
+        ObjectDef(id: "logSeat", name: "Log seat", category: .bench, cost: 40, appeal: 0.03, restRate: 0.7),
+        ObjectDef(id: "shadeBench", name: "Shaded bench", category: .bench, cost: 220, upkeepPerMonth: 6, appeal: 0.08, restRate: 1.5),
+        ObjectDef(id: "picnicTable", name: "Picnic table", category: .bench, cost: 250, upkeepPerMonth: 8, appeal: 0.07, restRate: 1.1, isTable: true),
+        ObjectDef(id: "cafeTable", name: "Café table", category: .bench, cost: 300, upkeepPerMonth: 10, appeal: 0.1, restRate: 1.2, isTable: true),
         ObjectDef(id: "trashCan", name: "Trash can", category: .trashCan, cost: 60, upkeepPerMonth: 5, appeal: 0),
         ObjectDef(id: "entranceGate", name: "Zoo entrance", category: .entrance, cost: 0, appeal: 0.2),
     ]
@@ -400,4 +429,53 @@ public extension SpeciesDef {
 public extension ObjectDef {
     /// Objects whose facing matters and can be turned before placing (R).
     var isRotatable: Bool { category == .bench }
+
+    /// What guests think is a fair price for this item; charging more upsets them, less pleases them.
+    var fairPrice: Double { (salePrice * 1.3).rounded() }
+}
+
+
+/// How much each species enjoys each toy. Playing with a loved toy clears boredom fast; one they don't
+/// care for barely helps. Any toy not listed for a species is a plain "likes it".
+public enum ToyFit {
+    public enum Level: Int, Comparable, Sendable {
+        case meh, likes, loves
+        public static func < (a: Level, b: Level) -> Bool { a.rawValue < b.rawValue }
+        /// Multiplier on how fast playing raises fun.
+        public var multiplier: Double {
+            switch self { case .meh: return 0.25; case .likes: return 1.0; case .loves: return 2.2 }
+        }
+        public var label: String {
+            switch self { case .meh: return "Not interested"; case .likes: return "Likes it"; case .loves: return "Loves it" }
+        }
+    }
+
+    static let table: [String: (loves: Set<String>, meh: Set<String>)] = [
+        "logToy": (["elephant", "lion", "kangaroo"], ["flamingo", "penguin"]),
+        "ballToy": (["penguin", "polarBear", "elephant"], ["flamingo", "giraffe", "zebra"]),
+        "scratchPost": (["lion", "polarBear"], ["penguin", "flamingo", "hippo"]),
+        "leafFeeder": (["giraffe", "elephant"], ["lion", "penguin", "polarBear", "flamingo", "hippo"]),
+        "mudWallow": (["hippo", "elephant", "zebra"], ["penguin", "flamingo", "polarBear", "lion"]),
+        "iceBlock": (["polarBear", "penguin"], ["giraffe", "zebra", "kangaroo", "flamingo"]),
+        "sprinkler": (["flamingo", "hippo"], ["lion", "kangaroo"]),
+        "sandPit": (["kangaroo", "zebra"], ["penguin", "hippo", "polarBear", "flamingo"]),
+    ]
+
+    public static func level(_ toyId: String, _ speciesId: String) -> Level {
+        guard let row = table[toyId] else { return .likes }
+        if row.loves.contains(speciesId) { return .loves }
+        if row.meh.contains(speciesId) { return .meh }
+        return .likes
+    }
+
+    public static func multiplier(_ toyId: String, _ speciesId: String) -> Double { level(toyId, speciesId).multiplier }
+
+    /// Toys in catalog order.
+    public static var toys: [ObjectDef] { ObjectCatalog.buildable.filter { $0.category == .enrichment } }
+
+    /// The toys a species loves, in catalog order.
+    public static func favorites(_ speciesId: String) -> [ObjectDef] { toys.filter { level($0.id, speciesId) == .loves } }
+
+    /// The species that love a toy, in catalog order.
+    public static func fans(_ toyId: String) -> [SpeciesDef] { SpeciesCatalog.all.filter { level(toyId, $0.id) == .loves } }
 }

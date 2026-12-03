@@ -12,6 +12,9 @@ final class AnimalBrain {
     var homeId: Int?
     var troughDrink = false
     var friendId: Int?
+    /// How much the animal enjoys the toy it is heading to / playing with (ToyFit multiplier).
+    var toyFun: Double = 1
+    var toyId: String?
     // Day-based countdowns, staggered so work spreads over frames.
     var dungIn: Double
     var dailyIn: Double
@@ -247,9 +250,10 @@ public final class AnimalSystem: GameSystem {
             a.thirst += 4.0 * dt
         }
 
-        a.fun -= 0.4 * dt
+        // Boredom builds while awake (not in their sleep); a toy session clears a good chunk of it.
+        if a.state != .sleeping { a.fun -= 0.4 * dt }
         switch a.state {
-        case .playing: a.fun += 2.5 * dt
+        case .playing: a.fun += 4.0 * (brains[a.id]?.toyFun ?? 1) * dt
         case .swimming: a.fun += 1.5 * dt; a.thirst += 0.3 * dt
         case .socializing: a.fun += 0.6 * dt
         default: break
@@ -321,6 +325,15 @@ public final class AnimalSystem: GameSystem {
             let why = (info?.drinkTiles.isEmpty ?? true) ? "\(place) needs a water trough or a pond." : "Make sure they can reach the water."
             post("thirsty", "The \(group.lowercased()) are thirsty. \(why)", .warning)
         }
+        if a.fun < 0.15, let info {
+            let fav = AnimalText.withArticle(AnimalText.favoriteToy(sp).name)
+            let why = info.toyTiles.isEmpty
+                ? "Add \(fav) from Care so they have something to play with."
+                : info.bestToy(for: sp) == .meh
+                    ? "They don't care for their toys. They'd love \(fav)."
+                    : "Add another toy they love, like \(fav)."
+            post("bored", "The \(group.lowercased()) in \(place) are bored. \(why)", .warning)
+        }
     }
 
     // MARK: - Behaviour (inside an enclosure)
@@ -380,10 +393,14 @@ public final class AnimalSystem: GameSystem {
         if a.thirst < 0.4 && canDrink { return go(.drink, a, sp, b, world, info) }
         if a.hunger < 0.45 && canEat { return go(.eat, a, sp, b, world, info) }
         if isNight && a.energy < 0.85 && chance(0.7) { return go(.sleep, a, sp, b, world, info) }
+        // A bored animal goes looking for its toy.
+        let toyLevel = info.bestToy(for: sp)
+        if a.fun < 0.35, let toyLevel, toyLevel > .meh, chance(0.6) { return go(.play, a, sp, b, world, info) }
 
         let others = (groupCounts[info.id]?[sp.id] ?? 1) > 1
         var options: [(AnimalBrain.Intent, Double)] = [(.wander, 40), (.none, 18)]
-        if !info.toyTiles.isEmpty { options.append((.play, 5 + 15 * (1 - a.fun))) }
+        // Animals seek out toys they love far more often than ones they merely tolerate.
+        if let toyLevel { options.append((.play, (5 + 15 * (1 - a.fun)) * (toyLevel == .meh ? 0.4 : toyLevel.multiplier))) }
         if sp.swims && !info.waterTiles.isEmpty { options.append((.swim, 15)) }
         if others { options.append((.socialize, 5 + 15 * (1 - a.social))) }
         if a.hunger < 0.7 && canEat { options.append((.eat, 8)) }
@@ -431,7 +448,19 @@ public final class AnimalSystem: GameSystem {
                 target = here
             }
         case .play:
-            if let t = info.toyTiles.randomElement(using: &rng) { target = nearSpot(t, sp, world, info) }
+            // Pick a toy, favouring the ones this species enjoys most.
+            let picks = info.toyAt.sorted { ($0.key.y, $0.key.x) < ($1.key.y, $1.key.x) }
+            let weights = picks.map { ToyFit.multiplier($0.value, sp.id) }
+            var roll = Double.random(in: 0..<max(0.001, weights.reduce(0, +)), using: &rng)
+            for (k, p) in picks.enumerated() {
+                roll -= weights[k]
+                if roll < 0 || k == picks.count - 1 {
+                    b.toyFun = weights[k]; b.toyId = p.value
+                    target = p.key   // toys don't block their tile: stand on or right at it
+                    if !canStand(p.key, sp, world) { target = nearSpot(p.key, sp, world, info) }
+                    break
+                }
+            }
         case .swim:
             target = info.waterTiles.randomElement(using: &rng)
         case .socialize:
@@ -478,7 +507,7 @@ public final class AnimalSystem: GameSystem {
         case .sleep:
             setState(a, .sleeping); b.timer = Double.random(in: 6...12, using: &rng)
         case .play:
-            setState(a, .playing); b.timer = Double.random(in: 4...8, using: &rng)
+            setState(a, .playing); b.timer = Double.random(in: 6...10, using: &rng)
         case .swim:
             if world.terrain(at: a.pos.tile) == .water {
                 setState(a, .swimming); b.timer = Double.random(in: 4...9, using: &rng)
@@ -706,7 +735,7 @@ public final class AnimalSystem: GameSystem {
             }
             if info.dirtiness > 0.5 { bad.append("It's getting smelly in here") }
         }
-        if a.fun < 0.25 { bad.append("I'm bored") }
+        if a.fun < 0.25 { bad.append(info.map { $0.toyTiles.isEmpty } == true ? "I'm bored. I wish I had a toy" : "I'm bored") }
 
         if a.pregnancyDays != nil { good.append("I'm expecting a little one!") }
         if a.isBaby { good.append("Everything is so new and exciting!") }
@@ -722,6 +751,13 @@ public final class AnimalSystem: GameSystem {
             if let liked = sp.likedObjects.first(where: { info.objectDefIds.contains($0) }),
                let def = ObjectCatalog.def(liked) {
                 good.append("I love the \(def.name.lowercased())")
+            }
+            if a.state == .playing, let toy = b.toyId.flatMap(ObjectCatalog.def) {
+                switch ToyFit.level(toy.id, sp.id) {
+                case .loves: good.append("I love playing with the \(toy.name.lowercased())!")
+                case .likes: good.append("This \(toy.name.lowercased()) is fun")
+                case .meh: bad.append("This \(toy.name.lowercased()) is boring")
+                }
             }
             if a.hunger > 0.8 && info.enclosure.food(sp.feederId) > 0 { good.append("That was a tasty meal") }
             if n >= sp.groupMin && n <= sp.groupMax && n > 1 { good.append("It's nice to be with my \(AnimalText.groupNoun(sp))") }

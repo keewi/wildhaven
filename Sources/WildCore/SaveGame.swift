@@ -60,9 +60,19 @@ public enum SaveGame {
             if let data = try? Data(contentsOf: metaURL), let m = try? dec.decode(SaveInfo.self, from: data) {
                 info = m
             } else {
-                // A save from before titles existed: its file name was "<scenario> <date>".
+                // A save from before titles existed: read the zoo once, title it after its scenario,
+                // and write the missing info file so it lists properly from now on.
                 let mod = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-                info = SaveInfo(id: slot, title: slot, scenarioName: "", gameDate: "", savedAt: mod)
+                if let w = try? JSONDecoder().decode(GameWorld.self, from: Data(contentsOf: url)) {
+                    let title = w.zooName.isEmpty ? w.scenario.name : w.zooName
+                    info = SaveInfo(id: slot, title: title, scenarioName: w.scenario.name,
+                                    gameDate: w.clock.displayDate, savedAt: mod)
+                    let enc = JSONEncoder()
+                    enc.dateEncodingStrategy = .iso8601
+                    if let data = try? enc.encode(info) { try? data.write(to: metaURL, options: .atomic) }
+                } else {
+                    info = SaveInfo(id: slot, title: slot, scenarioName: "", gameDate: "", savedAt: mod)
+                }
             }
             info.url = url
             out.append(info)

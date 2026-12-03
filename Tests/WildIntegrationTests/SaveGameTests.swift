@@ -35,4 +35,20 @@ final class SaveGameTests: XCTestCase {
         SaveGame.delete(list[1], in: dir)
         XCTAssertEqual(SaveGame.listSaves(in: dir).count, 1)
     }
+
+    func testOldSavesGetATitle() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("wh-legacy-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        // An old-style save: the world file only, named "<scenario> <date>", with no zoo name inside.
+        let w = ScenarioFactory.make(ScenarioCatalog.def("firstSteps")!, seed: 3)
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(w)) as! [String: Any]
+        json["zooName"] = nil; json["zooId"] = nil
+        try JSONSerialization.data(withJSONObject: json).write(to: dir.appendingPathComponent("First steps January 9.wildhaven"))
+
+        let list = SaveGame.listSaves(in: dir)
+        XCTAssertEqual(list.first?.title, w.scenario.name)
+        XCTAssertEqual(list.first?.scenarioName, w.scenario.name)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("First steps January 9.meta").path))
+    }
 }

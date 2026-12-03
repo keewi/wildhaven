@@ -13,7 +13,7 @@ keeps them happy, attracts guests and balances the budget.
 7. The zoo rating rises, more guests arrive, and the player expands.
 
 ## Time
-- 1 game day = 12 real seconds at normal speed (`ZooClock.secondsPerDay`). Speeds: paused, 1×, 2×, 4×.
+- 1 game day = 30 real seconds at normal speed (`ZooClock.secondsPerDay`). Guest visits are paced in real time (12 s "guest days") so they don't stretch with the calendar. Animals leave dung once a day. Speeds: paused, 1×, 2×, 4×.
 - Months are 30 days. On each new month: pay salaries, upkeep and animal food; archive the ledger to `history`;
   post a monthly summary message.
 

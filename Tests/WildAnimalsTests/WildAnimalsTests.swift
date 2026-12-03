@@ -108,7 +108,7 @@ final class WildAnimalsTests: XCTestCase {
         let before = zebras.map(\.hunger).reduce(0, +) / 3
         run(sys, world, days: 1)
         let starving = zebras.map(\.hunger).reduce(0, +) / 3
-        XCTAssertLessThan(starving, before - 0.3)
+        XCTAssertLessThan(starving, before - 0.25)  // hunger falls 0.3 per day
         XCTAssertTrue(enc.issues.contains("The food bowl is nearly empty"))
 
         enc.food = 1

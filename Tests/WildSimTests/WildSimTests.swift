@@ -297,9 +297,9 @@ final class EconomyTests: XCTestCase {
         let c = ZooController(world: w)
         c.apply(.hireStaff(.keeper, at: nil))
         c.apply(.paintTerrain(.path, [TilePos(5, 4)]))
-        c.apply(.placeObject(defId: "snackStand", at: TilePos(5, 5)))  // upkeep 120
+        c.apply(.placeObject(defId: "snackStand", at: TilePos(5, 5)))  // upkeep 300
         c.apply(.buildFence(.wood, ring(10, 10, 14, 14)))
-        c.apply(.adoptAnimal(speciesId: "zebra", at: TilePos(12, 12)))  // food 80
+        c.apply(.adoptAnimal(speciesId: "zebra", at: TilePos(12, 12)))  // food 200
         let stand = w.objects.values.first { $0.defId == "snackStand" }!
         stand.salesThisMonth = 7
         stand.revenueThisMonth = 28
@@ -314,12 +314,12 @@ final class EconomyTests: XCTestCase {
         XCTAssertEqual(w.finance.history.count, 1)
         let m = w.finance.history[0]
         XCTAssertEqual(m.monthIndex, 0)
-        XCTAssertEqual(m.ledger[.salaries], 1200)
-        XCTAssertEqual(m.ledger[.upkeep], 120)
-        XCTAssertEqual(m.ledger[.animalFood], 80)
+        XCTAssertEqual(m.ledger[.salaries], 3000)
+        XCTAssertEqual(m.ledger[.upkeep], 300)
+        XCTAssertEqual(m.ledger[.animalFood], 200)
         XCTAssertEqual(m.ledger[.admissions], 300)
         XCTAssertEqual(m.guests, 20)
-        XCTAssertEqual(w.finance.cash, cashBefore - 1400, accuracy: 0.001)
+        XCTAssertEqual(w.finance.cash, cashBefore - 3500, accuracy: 0.001)
         XCTAssertEqual(m.endingCash, w.finance.cash, accuracy: 0.001)
         XCTAssertTrue(w.finance.thisMonth.isEmpty)
         XCTAssertEqual(stand.salesThisMonth, 0)

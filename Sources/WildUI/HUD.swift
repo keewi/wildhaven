@@ -57,11 +57,21 @@ public struct HUDView: View {
         ui.keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             HUDKeys.handle(event, ui: ui, session: session, world: engine.world) ? nil : event
         }
+        // Control-click anywhere: back to the Select tool and close any open build palette.
+        ui.mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
+            guard event.modifierFlags.contains(.control), event.window?.isKeyWindow == true else { return event }
+            session.tool = .select
+            session.previewCost = nil
+            ui.category = nil
+            return nil
+        }
     }
 
     private func removeKeyMonitor() {
         if let m = ui.keyMonitor { NSEvent.removeMonitor(m) }
+        if let m = ui.mouseMonitor { NSEvent.removeMonitor(m) }
         ui.keyMonitor = nil
+        ui.mouseMonitor = nil
     }
 }
 
@@ -77,6 +87,7 @@ final class HUDState {
     var speedBeforePause: GameSpeed = .normal
     var bannerDismissed = false
     @ObservationIgnored var keyMonitor: Any?
+    @ObservationIgnored var mouseMonitor: Any?
 
     init(initialToast: Int? = nil) {
         visibleToastId = initialToast

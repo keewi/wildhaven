@@ -584,7 +584,7 @@ public final class AnimalSystem: GameSystem {
     private func dropDung(_ a: Animal, _ b: AnimalBrain, _ world: GameWorld, _ ctx: TickContext) {
         b.dungIn -= ctx.dtDays
         guard b.dungIn <= 0 else { return }
-        b.dungIn = Double.random(in: 0.9...1.3, using: &rng) * (a.isBaby ? 2 : 1)
+        b.dungIn = Double.random(in: 0.95...1.05, using: &rng) * (a.isBaby ? 2 : 1)  // adults: once a game day
         if world.terrain(at: a.pos.tile) == .water { return }
         let id = world.makeId()
         let jitter = Vec2(Double.random(in: -0.2...0.2, using: &rng), Double.random(in: -0.2...0.2, using: &rng))

@@ -118,8 +118,8 @@ final class WildPeopleTests: XCTestCase {
         let zoo = PeopleTestZoo()
         let w = zoo.world
         let startCash = w.finance.cash
-        run(w, [GuestSystem(seed: 1)], seconds: 2 * ZooClock.secondsPerDay)
-        // 30 × (0.4 + 0.6) × (0.5 + 0.1) = 18 per day → ~36 in two days.
+        run(w, [GuestSystem(seed: 1)], seconds: 2 * GuestSystem.guestSecondsPerDay)
+        // 30 × (0.4 + 0.6) × (0.5 + 0.1) = 18 per guest day (12 real seconds) → ~36 in two.
         XCTAssertGreaterThan(w.totalVisitors, 25)
         XCTAssertLessThan(w.totalVisitors, 45)
         XCTAssertEqual(w.finance.thisMonth[.admissions] ?? 0, Double(w.totalVisitors) * 15, accuracy: 1e-6)

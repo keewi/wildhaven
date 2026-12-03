@@ -174,12 +174,17 @@ public final class GuestSystem: GameSystem {
         }
     }
 
+    /// Guest needs, visit length and arrivals are tuned in "guest days" of 12 real seconds, independent of
+    /// the calendar's day length, so visits keep the same real-time pacing however long a game day is.
+    static let guestSecondsPerDay: Double = 12
+    static func guestDays(_ ctx: TickContext) -> Double { ctx.dt / guestSecondsPerDay }
+
     // MARK: Spawning
 
     private func spawn(_ world: GameWorld, _ ctx: TickContext, active: Int) {
         let rate = Self.arrivalsPerDay(rating: world.zooRating, speciesCount: exhibited.count,
                                        admission: world.finance.admissionPrice)
-        spawnAccumulator += rate * ctx.dtDays
+        spawnAccumulator += rate * Self.guestDays(ctx)
         var count = active
         let cap = Self.maxGuests(rating: world.zooRating)
         while spawnAccumulator >= 1 {
@@ -236,18 +241,19 @@ public final class GuestSystem: GameSystem {
             b.goneTime += ctx.dt
             return b.goneTime >= Self.removeDelay
         }
-        b.days += ctx.dtDays
-        b.daysSinceFun += ctx.dtDays
+        let gd = Self.guestDays(ctx)
+        b.days += gd
+        b.daysSinceFun += gd
         g.minutesInZoo += ctx.dt / 60
-        g.hunger = max(0, g.hunger - Self.hungerDecay * ctx.dtDays)
-        g.thirst = max(0, g.thirst - Self.thirstDecay * ctx.dtDays)
-        g.bladder = max(0, g.bladder - Self.bladderDecay * ctx.dtDays)
-        if g.state != .resting { g.energy = max(0, g.energy - Self.energyDecay * ctx.dtDays) }
+        g.hunger = max(0, g.hunger - Self.hungerDecay * gd)
+        g.thirst = max(0, g.thirst - Self.thirstDecay * gd)
+        g.bladder = max(0, g.bladder - Self.bladderDecay * gd)
+        if g.state != .resting { g.energy = max(0, g.energy - Self.energyDecay * gd) }
 
         b.checkTimer -= ctx.dt
         if b.checkTimer <= 0 {
             b.checkTimer += 1
-            periodicCheck(g, b, world, periodDays: 1 / ZooClock.secondsPerDay)
+            periodicCheck(g, b, world, periodDays: 1 / Self.guestSecondsPerDay)
         }
         if g.carryingTrash && now - b.trashSince > 12 && b.plan != .visit(.trashCan) {
             dropTrash(g, b, world)

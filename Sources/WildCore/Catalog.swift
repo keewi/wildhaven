@@ -145,17 +145,17 @@ public enum ObjectCatalog {
         ObjectDef(id: "iceRock", name: "Ice rock", category: .scenery, cost: 200, appeal: 0.12),
         ObjectDef(id: "flowerBed", name: "Flower bed", category: .scenery, cost: 70, appeal: 0.2),
         // Animal facilities
-        ObjectDef(id: "shelter", name: "Animal shelter", category: .shelter, cost: 600, upkeepPerMonth: 10, appeal: 0.05),
-        ObjectDef(id: "rockCave", name: "Rock cave", category: .shelter, cost: 800, upkeepPerMonth: 10, appeal: 0.1),
+        ObjectDef(id: "shelter", name: "Animal shelter", category: .shelter, cost: 600, upkeepPerMonth: 25, appeal: 0.05),
+        ObjectDef(id: "rockCave", name: "Rock cave", category: .shelter, cost: 800, upkeepPerMonth: 25, appeal: 0.1),
         ObjectDef(id: "logToy", name: "Log pile", category: .enrichment, cost: 250, appeal: 0.05),
         ObjectDef(id: "ballToy", name: "Big ball", category: .enrichment, cost: 300, appeal: 0.08),
         // Guest buildings
-        ObjectDef(id: "snackStand", name: "Snack stand", category: .foodStand, cost: 1200, upkeepPerMonth: 120, salePrice: 4, appeal: 0.1),
-        ObjectDef(id: "drinkStand", name: "Drink stand", category: .drinkStand, cost: 1000, upkeepPerMonth: 100, salePrice: 3, appeal: 0.1),
-        ObjectDef(id: "giftShop", name: "Gift shop", category: .giftShop, cost: 2500, upkeepPerMonth: 200, salePrice: 9, appeal: 0.15),
-        ObjectDef(id: "restroom", name: "Restroom", category: .restroom, cost: 1500, upkeepPerMonth: 80, appeal: 0),
-        ObjectDef(id: "bench", name: "Bench", category: .bench, cost: 100, upkeepPerMonth: 2, appeal: 0.05),
-        ObjectDef(id: "trashCan", name: "Trash can", category: .trashCan, cost: 60, upkeepPerMonth: 2, appeal: 0),
+        ObjectDef(id: "snackStand", name: "Snack stand", category: .foodStand, cost: 1200, upkeepPerMonth: 300, salePrice: 4, appeal: 0.1),
+        ObjectDef(id: "drinkStand", name: "Drink stand", category: .drinkStand, cost: 1000, upkeepPerMonth: 250, salePrice: 3, appeal: 0.1),
+        ObjectDef(id: "giftShop", name: "Gift shop", category: .giftShop, cost: 2500, upkeepPerMonth: 500, salePrice: 9, appeal: 0.15),
+        ObjectDef(id: "restroom", name: "Restroom", category: .restroom, cost: 1500, upkeepPerMonth: 200, appeal: 0),
+        ObjectDef(id: "bench", name: "Bench", category: .bench, cost: 100, upkeepPerMonth: 5, appeal: 0.05),
+        ObjectDef(id: "trashCan", name: "Trash can", category: .trashCan, cost: 60, upkeepPerMonth: 5, appeal: 0),
         ObjectDef(id: "entranceGate", name: "Zoo entrance", category: .entrance, cost: 0, appeal: 0.2),
     ]
 
@@ -204,31 +204,31 @@ public enum SpeciesCatalog {
                    terrainPrefs: [.savanna: 0.6, .dirt: 0.25, .water: 0.15],
                    tilesPerAnimal: 30, groupMin: 2, groupMax: 6, likedObjects: ["acacia", "boulder", "logToy"],
                    minFenceStrength: 3, swims: true, popularity: 0.95, walkSpeed: 0.7, lifespanYears: 60,
-                   gestationDays: 120, foodCostPerMonth: 300,
+                   gestationDays: 120, foodCostPerMonth: 750,
                    blurb: "Gentle giants who need lots of room, a waterhole and company."),
         SpeciesDef(id: "lion", name: "Lion", cost: 6500,
                    terrainPrefs: [.savanna: 0.7, .dirt: 0.15, .rock: 0.15],
                    tilesPerAnimal: 20, groupMin: 2, groupMax: 5, likedObjects: ["acacia", "boulder", "rockCave"],
                    minFenceStrength: 2, swims: false, popularity: 0.9, walkSpeed: 0.9, lifespanYears: 15,
-                   gestationDays: 60, foodCostPerMonth: 220,
+                   gestationDays: 60, foodCostPerMonth: 550,
                    blurb: "Spend most of the day lounging, so give them shade and rocks."),
         SpeciesDef(id: "zebra", name: "Zebra", cost: 2500,
                    terrainPrefs: [.savanna: 0.75, .dirt: 0.15, .water: 0.1],
                    tilesPerAnimal: 12, groupMin: 3, groupMax: 10, likedObjects: ["acacia", "tallGrass"],
                    minFenceStrength: 1, swims: false, popularity: 0.6, walkSpeed: 1.1, lifespanYears: 25,
-                   gestationDays: 90, foodCostPerMonth: 80,
+                   gestationDays: 90, foodCostPerMonth: 200,
                    blurb: "Herd animals that feel safest in a group."),
         SpeciesDef(id: "giraffe", name: "Giraffe", cost: 7000,
                    terrainPrefs: [.savanna: 0.8, .dirt: 0.2],
                    tilesPerAnimal: 25, groupMin: 2, groupMax: 6, likedObjects: ["acacia", "palm"],
                    minFenceStrength: 2, swims: false, popularity: 0.85, walkSpeed: 0.8, lifespanYears: 25,
-                   gestationDays: 110, foodCostPerMonth: 150,
+                   gestationDays: 110, foodCostPerMonth: 375,
                    blurb: "Tall browsers that love acacia trees."),
         SpeciesDef(id: "penguin", name: "Penguin", cost: 1500,
                    terrainPrefs: [.snow: 0.5, .water: 0.35, .rock: 0.15],
                    tilesPerAnimal: 4, groupMin: 4, groupMax: 16, likedObjects: ["iceRock", "ballToy"],
                    minFenceStrength: 1, swims: true, popularity: 0.8, walkSpeed: 0.6, lifespanYears: 20,
-                   gestationDays: 40, foodCostPerMonth: 40,
+                   gestationDays: 40, foodCostPerMonth: 100,
                    blurb: "Social swimmers that need snow and cold water. Use a glass barrier for the best view."),
     ]
 
@@ -251,8 +251,8 @@ public enum StaffRole: String, Codable, Sendable, CaseIterable {
 
     public var salaryPerMonth: Double {
         switch self {
-        case .keeper: return 1200
-        case .maintenance: return 900
+        case .keeper: return 3000
+        case .maintenance: return 2250
         }
     }
 

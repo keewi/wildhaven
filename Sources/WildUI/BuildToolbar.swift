@@ -406,7 +406,7 @@ private struct PlacementPill: View {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(PaletteItem.toolName(tool)).hudText(11.5, weight: .bold)
-                    Text("Esc to stop").hudText(10).foregroundStyle(Theme.inkFaint)
+                    Text("Esc or ⌃-click to stop").hudText(10).foregroundStyle(Theme.inkFaint)
                 }
                 if let cost = env.session.previewCost {
                     Capsule().fill(Theme.outline.opacity(0.14)).frame(width: 1, height: 24)

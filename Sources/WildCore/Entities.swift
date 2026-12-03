@@ -302,7 +302,7 @@ public enum GameSpeed: Int, Codable, Sendable, CaseIterable {
 
 public struct ZooClock: Codable, Sendable {
     /// Real seconds per game day at normal speed.
-    public static let secondsPerDay: Double = 12
+    public static let secondsPerDay: Double = 30
     public static let daysPerMonth: Double = 30
     public static let monthNames = ["January", "February", "March", "April", "May", "June", "July",
                                     "August", "September", "October", "November", "December"]

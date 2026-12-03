@@ -21,7 +21,7 @@ enum AnimalArt {
         case "elephant": return Spec(size: CGSize(width: 58, height: 46), origin: P(28, 7), contact: (1, 18))
         case "lion": return Spec(size: CGSize(width: 44, height: 32), origin: P(21, 6), contact: (0, 12))
         case "zebra": return Spec(size: CGSize(width: 42, height: 38), origin: P(20, 6), contact: (0, 11))
-        case "giraffe": return Spec(size: CGSize(width: 44, height: 58), origin: P(19, 6), contact: (1, 11))
+        case "giraffe": return Spec(size: CGSize(width: 50, height: 58), origin: P(19, 6), contact: (1, 11))
         case "penguin": return Spec(size: CGSize(width: 22, height: 22), origin: P(10, 5), contact: (0, 4))
         default: return Spec(size: CGSize(width: 40, height: 34), origin: P(20, 6), contact: (0, 10))
         }
@@ -44,7 +44,7 @@ enum AnimalArt {
             Bake.contactShadow(c, at: P(cx, 0), rx: rx, ry: max(1.1, 2.2 * k), opacity: 0.36)
         }
         let overlay: ((Canvas) -> Void)? = swim ? { c in
-            ripple(c, y: waterline, rx: sp.contact.rx * k * 1.1, frame: f, small: species == "penguin" || baby)
+            ripple(c, y: waterline, rx: sp.contact.rx * k * 0.8, frame: f, small: species == "penguin" || baby)
         } : nil
 
         return Bake.character(size: size, origin: origin, shadowScale: swim ? 0.6 : 1, shadowOpacity: swim ? 0.25 : PostFX.dropShadowOpacity,
@@ -145,7 +145,7 @@ enum AnimalArt {
     /// A leg from `hip` swinging by `angle`; `knee` bends the middle (+ = forward).
     static func leg(_ c: Canvas, hip: CGPoint, length: CGFloat, angle: CGFloat, lift: CGFloat, w0: CGFloat, w1: CGFloat,
                     pal: Pal, hoof: RGBA?, knee: CGFloat = 0, hairline: Bool = true) -> CGPoint {
-        let L = length - lift
+        let L = length - lift - w1 * 0.45
         let foot = hip + P(sin(angle) * L, -cos(angle) * L)
         let mid = hip.lerp(foot, 0.5)
         let dir = foot - hip

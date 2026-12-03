@@ -41,6 +41,26 @@ public final class SpriteFactory {
         return s
     }
 
+    private var leftCache: [SpriteKey: SpriteImage] = [:]
+
+    /// Optional extra (not required by the renderer contract): a character sprite pre-baked facing LEFT,
+    /// with its drop shadow still falling down-left. Mirroring a right-facing sprite in the renderer also
+    /// mirrors its baked drop shadow (down-right), so prefer this for animals and people that face left.
+    /// For non-character keys it returns `sprite(key)`.
+    public func sprite(_ key: SpriteKey, facingLeft: Bool) -> SpriteImage {
+        guard facingLeft else { return sprite(key) }
+        switch key {
+        case .animal, .person: break
+        default: return sprite(key)
+        }
+        if let s = leftCache[key] { return s }
+        Bake.mirror = true
+        defer { Bake.mirror = false }
+        let s = bake(key)
+        leftCache[key] = s
+        return s
+    }
+
     /// Bake commonly used sprites ahead of time. `progress` is called with 0...1.
     public func preload(progress: ((Double) -> Void)? = nil) {
         let keys = SpriteFactory.commonKeys
@@ -132,6 +152,9 @@ public final class SpriteFactory {
 // MARK: - Bake helpers shared by the art files
 
 enum Bake {
+    /// When true, characters are painted mirrored (facing left) before post-processing.
+    static var mirror = false
+
     static func finish(_ img: CGImage, size: CGSize, anchor: CGPoint) -> SpriteImage {
         let tex = SKTexture(cgImage: img)
         tex.filteringMode = .linear
@@ -161,17 +184,23 @@ enum Bake {
                           outline: CGFloat = PostFX.outlineWidth,
                           contact: ((Canvas) -> Void)? = nil, overlay: ((Canvas) -> Void)? = nil,
                           body: (Canvas) -> Void) -> SpriteImage {
-        let c = Canvas(size: size, origin: origin)
+        let origin = mirror ? P(size.width - origin.x, origin.y) : origin
+        func canvas() -> Canvas {
+            let c = Canvas(size: size, origin: origin)
+            if mirror { c.ctx.scaleBy(x: -1, y: 1) }
+            return c
+        }
+        let c = canvas()
         body(c)
         if grain > 0 { c.grain(grain) }
         var under: CGImage?, over: CGImage?
         if let contact {
-            let s = Canvas(size: size, origin: origin)
+            let s = canvas()
             contact(s)
             under = s.image()
         }
         if let overlay {
-            let s = Canvas(size: size, origin: origin)
+            let s = canvas()
             overlay(s)
             over = s.image()
         }

@@ -77,12 +77,10 @@ enum Buildings {
                 c.stroke(Shape.curve([box.left(0.32, v), box.left(0.66, v)]), hex(0xF4EBDD, 0.7), 0.45)
             }
             // roof slab
-            let roof = IsoBox(c: P(0, box.h), a: 23, b: 11.5, h: 2)
-            roof.walls(c, pal: Pal(0xE07A62, 0xC75B4A, 0x8E3A31))
-            roof.top(c, pal: Pal(0xF0D9B5, 0xD9BD92, 0xAF946C))
-            awning(c, box, u0: 0.06, u1: 0.96, v: 0.98, colors: (hex(0xD9493E), hex(0xFBF1DC)))
-            // sign: a big pretzel-ish snack on a red disc
-            roundSign(c, at: P(2, box.h + 13), r: 7, ring: hex(0xD9493E), face: hex(0xFBE7B5)) { p, r in
+            awning(c, box, u0: 0.06, u1: 0.96, v: 0.9, colors: (hex(0xD9493E), hex(0xFBF1DC)), depth: 3.4)
+            box.hipRoof(c, rise: 11, overhang: 3.5, pal: Pal(0xFFF6E4, 0xF6E6C8, 0xC9B28E), stripes: hex(0xD9493E))
+            // sign: a burger on a red disc
+            roundSign(c, at: P(0, box.h + 17), r: 7, ring: hex(0xD9493E), face: hex(0xFBE7B5)) { p, r in
                 let bun = Shape.ellipse(p + P(0, 1.2), r * 0.72, r * 0.38)
                 c.shade(bun, Pal(0xF6C878, 0xE0A04A, 0xB0742C), highlight: 0.6, shadow: 0.3)
                 c.shade(Shape.ellipse(p + P(0, -0.5), r * 0.78, r * 0.18), Pal(0xA8D07A, 0x6FA34A, 0x4A7A30), highlight: 0.3, shadow: 0.2)
@@ -112,12 +110,10 @@ enum Buildings {
             let cooler = IsoBox(c: box.left(0.5, 0) + P(-2.2, -1.1), a: 4, b: 2, h: 4.5)
             cooler.walls(c, pal: Pal(0x6FAADB, 0x4F8FC6, 0x2E6593))
             cooler.top(c, pal: Pal(0xF2F7FA, 0xD5E4EC, 0xA3B9C6))
-            let roof = IsoBox(c: P(0, box.h), a: 21, b: 10.5, h: 2)
-            roof.walls(c, pal: Pal(0x6FAADB, 0x4F8FC6, 0x2E6593))
-            roof.top(c, pal: Pal(0xE6F0F5, 0xC9DAE3, 0x9FB4C0))
-            awning(c, box, u0: 0.06, u1: 0.96, v: 0.98, colors: (hex(0x3F8FD2), hex(0xF5FAFC)))
+            awning(c, box, u0: 0.06, u1: 0.96, v: 0.9, colors: (hex(0x3F8FD2), hex(0xF5FAFC)), depth: 3.4)
+            box.hipRoof(c, rise: 10, overhang: 3.5, pal: Pal(0xFFFFFF, 0xF2F7FA, 0xB9CAD4), stripes: hex(0x3F8FD2))
             // sign: a cup with a straw
-            roundSign(c, at: P(1, box.h + 13), r: 6.8, ring: hex(0x3F8FD2), face: hex(0xE8F6FB)) { p, r in
+            roundSign(c, at: P(0, box.h + 16), r: 6.8, ring: hex(0x3F8FD2), face: hex(0xE8F6FB)) { p, r in
                 let cup = Shape.poly([p + P(-r * 0.42, r * 0.45), p + P(r * 0.42, r * 0.45), p + P(r * 0.3, -r * 0.62), p + P(-r * 0.3, -r * 0.62)])
                 c.stroke(Shape.curve([p + P(0.3, r * 0.4), p + P(1.2, r * 0.85), p + P(2.4, r * 0.95)]), hex(0xE85F6B), 0.8)
                 c.shade(cup, Pal(0xF7B36A, 0xF28A3C, 0xC8641E), highlight: 0.5, shadow: 0.3)

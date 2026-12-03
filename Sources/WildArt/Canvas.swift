@@ -77,9 +77,12 @@ final class Canvas {
 
     /// Fill a path blurred by `blur` points (drawn via an off-canvas shadow, so it is soft-edged).
     func blurFill(_ path: CGPath, _ c: RGBA, blur: CGFloat) {
-        let far = size.width + 200
+        let far = size.width * 2 + 200
+        let t = ctx.ctm
+        let k = sqrt(abs(t.a * t.d - t.b * t.c))
         ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: far * scale, height: 0), blur: blur * scale * 2, color: c.cg)
+        // The source is translated far off-canvas in user space; the shadow offset (device space) brings it back.
+        ctx.setShadow(offset: CGSize(width: t.a * far, height: t.b * far), blur: blur * k * 2, color: c.cg)
         ctx.translateBy(x: -far, y: 0)
         ctx.addPath(path)
         ctx.setFillColor(hex(0x000000).cg)
@@ -116,8 +119,10 @@ final class Canvas {
     /// `offset` points toward where the shadow should NOT be (e.g. toward the light).
     func innerShadow(_ path: CGPath, _ c: RGBA, offset: CGPoint, blur: CGFloat) {
         let box = path.boundingBoxOfPath.insetBy(dx: -40, dy: -40)
+        let t = ctx.ctm
+        let k = sqrt(abs(t.a * t.d - t.b * t.c))
         clipped(path) {
-            ctx.setShadow(offset: CGSize(width: offset.x * scale, height: offset.y * scale), blur: blur * scale * 2, color: c.cg)
+            ctx.setShadow(offset: CGSize(width: offset.x * k, height: offset.y * k), blur: blur * k * 2, color: c.cg)
             let outer = CGMutablePath()
             outer.addRect(box)
             outer.addPath(path)

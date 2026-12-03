@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// An integer tile coordinate. Tile (x, y) covers the square [x, x+1) × [y, y+1) in tile space.

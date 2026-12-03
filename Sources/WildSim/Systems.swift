@@ -205,6 +205,8 @@ final class GoalsSystem: GameSystem {
     static func check(_ w: GameWorld) {
         let s = w.scenario
         guard !s.goals.isEmpty, !w.scenarioFailed else { return }
+        // Nothing counts on opening day, while the starting rating and numbers settle.
+        guard w.clock.day >= 1 else { return }
         let deadlinePassed = s.deadlineDays.map { w.clock.day >= $0 } ?? false
 
         // Bonus goals keep counting after the main goals are done, until the deadline, so the medal can improve.

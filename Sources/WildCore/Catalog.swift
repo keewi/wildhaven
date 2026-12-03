@@ -433,7 +433,7 @@ public enum ScenarioCatalog {
                     blurb: "A quiet patch of land and a small budget. Build your first exhibit and welcome your first guests.",
                     startingCash: 40_000, mapWidth: 48, mapHeight: 48,
                     goals: [ScenarioGoal(.speciesCount, 2, reward: 3_000), ScenarioGoal(.guestsInZoo, 40, reward: 3_000),
-                            ScenarioGoal(.zooRating, 50)],
+                            ScenarioGoal(.zooRating, 55)],
                     deadlineDays: 360, allowedSpecies: ["zebra", "penguin", "lion"], starterKit: true)
             .with(step: 1, bonus: [ScenarioGoal(.totalVisitors, 400)], par: 180),
         ScenarioDef(id: "savannaDreams", name: "Savanna dreams",

@@ -197,7 +197,7 @@ enum Shape {
         let end = spine.last!, start = spine.first!
         let tipAng = atan2(left.last!.y - end.y, left.last!.x - end.x)
         p.addArc(center: end, radius: w1 / 2, startAngle: tipAng, endAngle: tipAng - .pi, clockwise: true)
-        p.addLines(between: right.reversed())
+        for q in right.reversed() { p.addLine(to: q) }
         let baseAng = atan2(right.first!.y - start.y, right.first!.x - start.x)
         p.addArc(center: start, radius: w0 / 2, startAngle: baseAng, endAngle: baseAng - .pi, clockwise: true)
         p.closeSubpath()

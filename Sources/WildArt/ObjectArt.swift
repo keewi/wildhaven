@@ -53,7 +53,13 @@ enum ObjectArt {
                          locations: [0, 0.55, 1])
                 c.blob(p.c + P(p.r * 0.32, p.r * 0.35 * squash), p.r * 0.6, p.r * 0.5 * squash, pal.light.lighter(0.25).alpha(0.6))
             }
-            c.innerShadow(path, pal.dark.darker(0.3).alpha(0.45), offset: P(p.r * 0.25, p.r * 0.3), blur: p.r * 0.35)
+            c.innerShadow(path, pal.dark.darker(0.3).alpha(0.3), offset: P(p.r * 0.25, p.r * 0.3), blur: p.r * 0.4)
+        }
+        // unify the mass: one big soft light/shadow pass over all puffs
+        let mb = all.boundingBoxOfPath
+        c.clipped(all) {
+            c.linear([pal.dark.darker(0.2).alpha(0.45), pal.dark.alpha(0), pal.light.alpha(0), pal.light.lighter(0.3).alpha(0.3)],
+                     from: P(mb.minX + mb.width * 0.15, mb.minY), to: P(mb.maxX - mb.width * 0.15, mb.maxY), locations: [0, 0.4, 0.6, 1])
         }
         // leaf dabs: light on the sunny side, dark on the shadow side
         let bb = all.boundingBoxOfPath
@@ -62,7 +68,7 @@ enum ObjectArt {
                 let p = P(rng.range(bb.minX, bb.maxX), rng.range(bb.minY, bb.maxY))
                 let rel = ((p.x - bb.midX) / bb.width * 0.8 + (p.y - bb.midY) / bb.height)
                 let col = rel > 0.05 ? pal.light.lighter(0.35).alpha(0.55) : pal.dark.darker(0.15).alpha(0.4)
-                c.blob(p, rng.range(0.9, 1.8), rng.range(0.6, 1.1), col, rotation: rng.range(-0.6, 0.6))
+                c.blob(p, rng.range(1.0, 2.4), rng.range(0.7, 1.4), col, rotation: rng.range(-0.6, 0.6))
             }
         }
     }
@@ -103,7 +109,7 @@ enum ObjectArt {
     }
 
     static func oak() -> SpriteImage {
-        Bake.scenery(size: CGSize(width: 50, height: 58), origin: P(25, 9), soften: 0.6, shadow: { c in
+        Bake.scenery(size: CGSize(width: 50, height: 64), origin: P(25, 9), soften: 0.6, shadow: { c in
             groundShadow(c, P(-9, -3), 16, 6)
         }) { c in
             trunk(c, [P(0, 0), P(0.4, 8), P(-0.4, 16)], 4.2, 2.6)
@@ -521,7 +527,7 @@ struct IsoBox {
     }
 
     /// Pyramid roof with overhang. `thatch` adds straw strokes.
-    func hipRoof(_ cv: Canvas, rise: CGFloat, overhang: CGFloat, pal: Pal, thatch: Bool = false, apexScale: CGFloat = 0) {
+    func hipRoof(_ cv: Canvas, rise: CGFloat, overhang: CGFloat, pal: Pal, thatch: Bool = false, apexScale: CGFloat = 0, stripes: RGBA? = nil) {
         let k = (a + overhang) / a
         let eL = c + P(-a * k, h - 1), eR = c + P(a * k, h - 1), eB = c + P(0, h - b * k - 1), eT = c + P(0, h + b * k - 1)
         let apex = c + P(0, h + rise)
@@ -531,6 +537,27 @@ struct IsoBox {
         _ = eT
         cv.shade(leftF, pal.darker(0.18), highlight: 0.2, shadow: 0.35, lightDir: P(0.4, 1))
         cv.shade(rightF, pal, highlight: 0.5, shadow: 0.25, lightDir: P(0.6, 1))
+        if let stripes {
+            for (face, e0, e1) in [(leftF, eL, eB), (rightF, eB, eR)] {
+                cv.clipped(face) {
+                    let n = 6
+                    for i in 0..<n {
+                        let a = e0.lerp(e1, CGFloat(i) / CGFloat(n)), b = e0.lerp(e1, CGFloat(i + 1) / CGFloat(n))
+                        if i % 2 == 1 { cv.fill(Shape.poly([a, b, apex]), stripes.alpha(0.92)) }
+                    }
+                    cv.linear([hex(0x2A2016, e0 == eL ? 0.28 : 0.12), hex(0x2A2016, 0), hex(0xFFFFFF, 0.18)], from: e0.lerp(e1, 0.5), to: apex)
+                }
+            }
+            // scalloped eave
+            for (e0, e1) in [(eL, eB), (eB, eR)] {
+                for i in 0..<6 {
+                    let a = e0.lerp(e1, CGFloat(i) / 6), b = e0.lerp(e1, CGFloat(i + 1) / 6)
+                    let sc = CGMutablePath()
+                    sc.move(to: a); sc.addQuadCurve(to: b, control: a.lerp(b, 0.5) + P(0, -2.0)); sc.closeSubpath()
+                    cv.fill(sc, i % 2 == 1 ? stripes.darker(0.05) : pal.mid.darker(e0 == eL ? 0.15 : 0))
+                }
+            }
+        }
         if thatch {
             var rng = RNG("thatch")
             for face in [(leftF, eL, eB), (rightF, eB, eR)] {
@@ -545,7 +572,7 @@ struct IsoBox {
             }
             // ragged eave fringe
             cv.stroke(Shape.curve([eL, eB, eR]), pal.dark.alpha(0.6), 0.9)
-        } else {
+        } else if stripes == nil {
             cv.stroke(Shape.curve([eL, eB, eR]), pal.light.lighter(0.3).alpha(0.7), 0.5)
         }
         cv.stroke(Shape.curve([eB, ridgeL.lerp(ridgeR, 0.5)]), pal.light.lighter(0.25).alpha(0.5), 0.5)

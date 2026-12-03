@@ -221,7 +221,7 @@ enum Zebra {
             for (i, hip, near) in [(0, P(-6, hipY), false), (2, P(7, hipY), false), (1, P(-8, hipY), true), (3, P(5, hipY), true)] {
                 let pal = near ? coat : far
                 let w0: CGFloat = near ? 3.4 : 3.0
-                let L = hipY
+                let L = hipY - 0.75
                 let foot = hip + P(sin(g.swing[i]) * (L - g.lift[i]), -cos(g.swing[i]) * (L - g.lift[i]))
                 let kn = hip.lerp(foot, 0.5) + P(i < 2 ? -0.7 : 0.5, 0)
                 let path = Shape.tube([hip, kn, foot], w0, 1.7)
@@ -334,7 +334,7 @@ enum Giraffe {
         if g.standing {
             for (i, hip, near) in [(0, P(-5, hipY), false), (2, P(7.5, hipY), false), (1, P(-7, hipY), true), (3, P(5.5, hipY), true)] {
                 let pal = near ? coat : far
-                let L = hipY
+                let L = hipY - 0.75
                 let foot = hip + P(sin(g.swing[i]) * (L - g.lift[i]), -cos(g.swing[i]) * (L - g.lift[i]))
                 let kn = hip.lerp(foot, 0.55) + P(i < 2 ? -0.8 : 0.6, 0)
                 let path = Shape.tube([hip, kn, foot], near ? 3.4 : 3.0, 1.6)
@@ -354,7 +354,7 @@ enum Giraffe {
         patches(c, body, seed: "giraffe-body", density: 15, size: 2.1)
         // neck and head
         let neckBase = P(6.5, bodyY + 3.5)
-        let rot: CGFloat = g.pose == .eat ? -1.05 : (lying ? 0.12 : g.nod * 0.6)
+        let rot: CGFloat = g.pose == .eat ? -0.85 : (lying ? 0.12 : g.nod * 0.6)
         AnimalArt.pivot(c, neckBase, rotate: rot, scale: headK) {
             let nTop = neckBase + P(6, 19)
             let neckPts = [neckBase + P(-1, -1.5), neckBase + P(2.5, 8), nTop]

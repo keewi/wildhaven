@@ -242,10 +242,9 @@ final class ContactSheetTests: XCTestCase {
         ctx.interpolationQuality = .high
 
         func draw(_ key: SpriteKey, at p: CGPoint, flip: Bool) {
-            let s = f.sprite(key)
+            let s = f.sprite(key, facingLeft: flip)
             ctx.saveGState()
             ctx.translateBy(x: p.x, y: p.y)
-            if flip { ctx.scaleBy(x: -1, y: 1) }
             ctx.draw(s.cgImage, in: CGRect(x: -s.anchor.x * s.size.width, y: -s.anchor.y * s.size.height, width: s.size.width, height: s.size.height))
             ctx.restoreGState()
         }
@@ -262,5 +261,25 @@ final class ContactSheetTests: XCTestCase {
         // a zoomed crop of the savanna for close review
         let crop = ctx.makeImage()!.cropping(to: CGRect(x: 120 * px, y: 20 * px, width: 360 * px, height: 220 * px))!
         try save(crop, "scene-zoom.png")
+    }
+}
+
+extension ContactSheetTests {
+    /// Big close-ups of a few hero sprites for detailed review.
+    func testRenderHeroSheet() throws {
+        let f = SpriteFactory.shared
+        let keys: [SpriteKey] = [
+            .animal(species: "elephant", pose: .stand, frame: 0, baby: false),
+            .animal(species: "elephant", pose: .stand, frame: 0, baby: true),
+            .animal(species: "lion", pose: .stand, frame: 0, baby: false),
+            .animal(species: "zebra", pose: .stand, frame: 0, baby: false),
+            .animal(species: "zebra", pose: .walk, frame: 1, baby: true),
+            .animal(species: "giraffe", pose: .stand, frame: 0, baby: false),
+            .animal(species: "penguin", pose: .stand, frame: 0, baby: false),
+            .person(.guest(look: 4), pose: .walk, frame: 1),
+            .person(.staff(.keeper), pose: .work, frame: 0),
+            .object("snackStand"), .object("oak"), .terrain(.grass, variant: 0),
+        ]
+        try renderSheet(keys, f, name: "sheet-hero.png", cols: 4, cellW: 66, cellH: 62, zoom: 6)
     }
 }

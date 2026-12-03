@@ -17,9 +17,10 @@ let package = Package(
         .target(name: "WildPeople", dependencies: ["WildCore"]),
         .target(name: "WildRender", dependencies: ["WildCore", "WildArt"]),
         .target(name: "WildUI", dependencies: ["WildCore", "WildArt"]),
+        .target(name: "WildAudio", dependencies: ["WildCore"]),
         .executableTarget(
             name: "Wildhaven",
-            dependencies: ["WildCore", "WildArt", "WildSim", "WildAnimals", "WildPeople", "WildRender", "WildUI"]
+            dependencies: ["WildCore", "WildArt", "WildSim", "WildAnimals", "WildPeople", "WildRender", "WildUI", "WildAudio"]
         ),
         .testTarget(name: "WildCoreTests", dependencies: ["WildCore"]),
         .testTarget(name: "WildArtTests", dependencies: ["WildCore", "WildArt"]),
@@ -28,5 +29,6 @@ let package = Package(
         .testTarget(name: "WildPeopleTests", dependencies: ["WildCore", "WildPeople"]),
         .testTarget(name: "WildIntegrationTests",
                     dependencies: ["WildCore", "WildSim", "WildAnimals", "WildPeople"]),
+        .testTarget(name: "WildAudioTests", dependencies: ["WildCore", "WildAudio"]),
     ]
 )

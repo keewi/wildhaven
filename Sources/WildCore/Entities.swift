@@ -266,6 +266,14 @@ public struct MonthSummary: Codable, Sendable, Hashable {
     public var endingCash: Double
     public var rating: Double
     public var guests: Int
+
+    public init(monthIndex: Int, ledger: [LedgerCategory: Double], endingCash: Double, rating: Double, guests: Int) {
+        self.monthIndex = monthIndex
+        self.ledger = ledger
+        self.endingCash = endingCash
+        self.rating = rating
+        self.guests = guests
+    }
 }
 
 public final class Finance: Codable {

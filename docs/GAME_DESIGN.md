@@ -22,7 +22,8 @@ keeps them happy, attracts guests and balances the budget.
   has a path from the entrance into the map and an entrance gate object.
 - Terrain paint: click-drag a rectangle. Paths are terrain `.path`.
 - Fences sit on tile edges. Drag along a straight line of edges.
-- An **enclosure** is a 4-connected region of non-path tiles fully closed by intact fences, that does not touch the map
+- An **enclosure** is a 4-connected region of non-path tiles fully closed by fences (a fence that later breaks keeps the
+  enclosure as a breached enclosure with the same id, so animals can escape through the gap; removing a fence opens it for good), that does not touch the map
   border and has at most 600 tiles. Recompute whenever fences or terrain change. Enclosures keep their id/name/food when
   the tile set substantially overlaps the previous one.
 - Objects are 1×1. Guest buildings go on a non-path, non-enclosure tile adjacent to a path. Benches and trash cans go on

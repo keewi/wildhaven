@@ -308,6 +308,20 @@ public struct ScenarioDef: Codable, Sendable, Hashable, Identifiable {
     public var allowedSpecies: [String]
     /// Pre-built starter content.
     public var starterKit: Bool
+
+    public init(id: String, name: String, blurb: String, startingCash: Double, mapWidth: Int, mapHeight: Int,
+                goals: [ScenarioGoal], deadlineDays: Double?, allowedSpecies: [String], starterKit: Bool) {
+        self.id = id
+        self.name = name
+        self.blurb = blurb
+        self.startingCash = startingCash
+        self.mapWidth = mapWidth
+        self.mapHeight = mapHeight
+        self.goals = goals
+        self.deadlineDays = deadlineDays
+        self.allowedSpecies = allowedSpecies
+        self.starterKit = starterKit
+    }
 }
 
 public enum ScenarioCatalog {

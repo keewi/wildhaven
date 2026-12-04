@@ -103,3 +103,7 @@ scripts/make-icon.sh
 ```
 
 This rewrites `Assets/AppIcon.icns`, and the next `scripts/bundle.sh` picks it up.
+
+## License
+
+Wildhaven is released under the [MIT License](LICENSE).

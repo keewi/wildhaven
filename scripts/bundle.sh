@@ -2,8 +2,11 @@
 # Builds a release binary and wraps it in build/Wildhaven.app
 set -euo pipefail
 cd "$(dirname "$0")/.."
-swift build -c release --product Wildhaven
-BIN="$(swift build -c release --show-bin-path)/Wildhaven"
+# UNIVERSAL=1 builds for both Apple silicon and Intel (used for GitHub releases).
+ARCHS=()
+[[ "${UNIVERSAL:-0}" == 1 ]] && ARCHS=(--arch arm64 --arch x86_64)
+swift build -c release --product Wildhaven "${ARCHS[@]}"
+BIN="$(swift build -c release "${ARCHS[@]}" --show-bin-path)/Wildhaven"
 APP=build/Wildhaven.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"

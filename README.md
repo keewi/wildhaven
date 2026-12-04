@@ -4,6 +4,8 @@
 
 <p align="center">An original isometric zoo-building game for macOS.<br>Build a place where wild things thrive.</p>
 
+<p align="center"><a href="https://github.com/keewi/wildhaven/actions/workflows/tests.yml"><img src="https://github.com/keewi/wildhaven/actions/workflows/tests.yml/badge.svg" alt="Tests"></a></p>
+
 ![A Wildhaven zoo: a flamingo pool and a savanna enclosure with zebras, guests lining the paths](docs/images/screenshot.jpg)
 
 Paint the ground, fence in enclosures, adopt animals and keep them happy. Then build paths, food stands

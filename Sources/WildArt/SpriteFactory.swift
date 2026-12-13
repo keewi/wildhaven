@@ -30,6 +30,12 @@ public final class SpriteFactory {
     /// (The icon tool raises it before baking anything, to paint sprites large enough for an app icon.)
     public static var bakeScale: CGFloat = 3
 
+    /// The character outline (and inner hairlines). Set before baking; sprites already baked keep the old one.
+    public static func setCharacterOutline(hex v: UInt32, width: CGFloat) {
+        PostFX.outlineColor = hex(v)
+        PostFX.outlineWidth = width
+    }
+
     private var cache: [SpriteKey: SpriteImage] = [:]
     private var nsCache: [SpriteKey: NSImage] = [:]
 
@@ -146,6 +152,7 @@ public final class SpriteFactory {
     // MARK: - Baking
 
     private func bake(_ key: SpriteKey) -> SpriteImage {
+        if let supplied = ArtOverrides.load(key) { return supplied }
         switch key {
         case let .terrain(t, variant):
             return TerrainArt.make(t, variant: variant)

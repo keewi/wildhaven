@@ -24,6 +24,8 @@ let package = Package(
         ),
         // Renders the app icon from game sprites: swift run IconTool <out-dir>
         .executableTarget(name: "IconTool", dependencies: ["WildCore", "WildArt"]),
+        // Exports style references and imports generated art: swift run ArtTool refs|import ...
+        .executableTarget(name: "ArtTool", dependencies: ["WildCore", "WildArt"]),
         .testTarget(name: "WildCoreTests", dependencies: ["WildCore"]),
         .testTarget(name: "WildArtTests", dependencies: ["WildCore", "WildArt"]),
         .testTarget(name: "WildSimTests", dependencies: ["WildCore", "WildSim"]),

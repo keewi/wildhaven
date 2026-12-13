@@ -12,9 +12,9 @@ Paint the ground, fence in enclosures, adopt animals and keep them happy. Then b
 and benches for the guests who come to see them, and hire keepers to look after it all. Happy animals
 draw bigger crowds, and bigger crowds pay for a bigger zoo.
 
-Everything you see and hear is made in code. Every sprite is painted procedurally with Core Graphics,
-and the music, ambience and animal calls are synthesized at runtime. The repo has no image or sound files
-apart from the app icon and the pictures in this README.
+Almost everything you see and hear is made in code. Sprites are painted procedurally with Core Graphics,
+and the music, ambience and animal calls are synthesized at runtime. A few sprites (the elephant, the acacia
+tree and the snack stand) use supplied art made with an image model; see [Supplied art](#supplied-art).
 
 ## Features
 
@@ -82,6 +82,7 @@ Wildhaven is a Swift package. SpriteKit draws the map, and SwiftUI draws the int
 | `WildAudio` | Synthesized music, ambience, animal calls and sound effects |
 | `Wildhaven` | The app, which wires the modules together |
 | `IconTool` | Paints the app icon from the game's own sprites |
+| `ArtTool` | Exports style references and imports supplied art |
 
 More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md)
 and [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md).
@@ -105,6 +106,26 @@ scripts/make-icon.sh
 ```
 
 This rewrites `Assets/AppIcon.icns`, and the next `scripts/bundle.sh` picks it up.
+
+## Supplied art
+
+Any painted sprite can be replaced by a picture in `Assets/Art`. The game adds its own outline and drop
+shadow (for animals and people) or soft edges and a ground shadow (for scenery), so supplied art matches
+the rest of the zoo. Sprites without a picture keep their painted look.
+
+1. Export style references: `swift run ArtTool refs build/art-refs`
+2. Generate the art with the references, on a flat magenta (`#FF00FF`) background, with no outline or shadow.
+3. Import it. This removes the background and sizes it to match the painted sprite:
+
+```bash
+swift run ArtTool import elephant.png animal-elephant-stand
+swift run ArtTool import walk.png animal-elephant-walk --frames 4   # a strip of 4 frames
+swift run ArtTool import tree.png object-acacia
+```
+
+4. Compare: `swift run ArtTool compare Assets/Art compare.png animal-elephant-stand object-acacia`
+
+Launch with `-generatedArt NO` to see the painted art everywhere.
 
 ## License
 

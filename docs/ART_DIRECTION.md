@@ -6,7 +6,7 @@ generated procedurally in code (Core Graphics + Core Image) by `WildArt`. No ext
 ## The look in one sentence
 
 A soft, painterly isometric zoo: everything is fully blended with smooth gradients and soft edges,
-and **characters (animals, guests, staff) are pulled forward with a thin black outline and a soft drop shadow**,
+and **characters (animals, guests, staff) are pulled forward with a thin warm-grey outline and a soft drop shadow**,
 while scenery and ground never get outlines.
 
 ## Rules
@@ -29,7 +29,7 @@ while scenery and ground never get outlines.
 ### Characters (animals, guests, staff)
 - Sharp, not blurred. Same gradient shading as everything else.
 - Slightly cooler and more saturated than the ground so they separate from the warm green/gold background.
-- **Thin black outline**: `#111111`, about **0.45pt visible at 1×** (stroke the silhouette at ~0.9pt behind the fill,
+- **Thin warm-grey outline**: `#5E544B`, about **0.40pt visible at 1×** (stroke the silhouette at ~0.9pt behind the fill,
   so half shows). A hairline (~0.35pt) on major inner shapes like ears and near legs.
 - **Drop shadow**: the silhouette, filled `#1A1410`, offset (-2.6pt, -2.4pt in screen space, i.e. down-left
   away from the sun), Gaussian blur ≈1.5pt, 42% opacity.
@@ -54,7 +54,7 @@ while scenery and ground never get outlines.
 | Wood | `#5A412D`, `#94735A`, `#6B4E37` |
 | Elephant | `#E6E3E1`, `#A8A3A4`, `#666167` (cool grey) |
 | Guest skin tones | varied, warm, e.g. `#F6D8BC`/`#CF9F80`, `#D9A77E`/`#9C6B47`, `#8D5A3B`/`#5E3A24` |
-| Outline | `#111111` |
+| Outline | `#5E544B` (warm grey; was `#111111` until 2026-12-12) |
 
 ## Sprite geometry contract (must match `WildCore.Iso` and `SpriteKey`)
 

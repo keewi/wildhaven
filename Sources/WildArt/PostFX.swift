@@ -12,8 +12,8 @@ enum PostFX {
     ])
 
     // Character look (ART_DIRECTION.md "Characters").
-    static let outlineColor = hex(0x111111)
-    static let outlineWidth: CGFloat = 0.45          // visible outline at 1×, points
+    static var outlineColor = hex(0x5E544B)          // also used for inner hairlines (Canvas.hairline)
+    static var outlineWidth: CGFloat = 0.40          // visible outline at 1×, points
     static let dropShadowColor = hex(0x1A1410)
     static let dropShadowOffset = CGPoint(x: -2.6, y: -2.4)
     static let dropShadowBlur: CGFloat = 1.5

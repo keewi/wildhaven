@@ -56,7 +56,7 @@ final class Canvas {
 
     /// Hairline used on inner character shapes (ears, near legs).
     func hairline(_ path: CGPath, alpha: CGFloat = 0.8, width: CGFloat = 0.35) {
-        stroke(path, hex(0x111111, alpha), width)
+        stroke(path, PostFX.outlineColor.alpha(alpha), width)
     }
 
     func clipped(_ path: CGPath, evenOdd: Bool = false, _ body: () -> Void) {
